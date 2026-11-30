@@ -4783,24 +4783,58 @@ function parseRelPedSuprim(lines){
   var pending=null;
   // Nome começa por letra; ancora no "{EMB} {emb} {qtd},00"
   var reProd=/([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 .,%/+\-]*?)\s+[A-Z]{1,3}\s+\d+\s+(\d{1,4}),\d{2}(?:\s|$)/;
+  // Formato alternativo: "{cod} {NOME}" sem quantidade na linha (ex: "14387 HYABAK 0.15% SOL OFTALMICA 10ML")
+  var reProdSemQtd=/^\d{3,6}\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 .,%/+\-]{3,})/;
   var reEans=/\bEANs?:\s*(.+)/i;
-  var rePedido=/PEDIDO DE COMPRAS?\s+(\d{3,})/i;
+  var rePedido=/PEDIDO DE COMPRAS?\s*(\d{3,})/i;
+  var reCnpjFmt2=/(\d{2}\.\d{3}\.\d{3}\/\d{4}\s*-\s*\d{2})/g;
+  // Pré-scan para detectar se é formato "1 loja por PDF" (Cod Forn aparece sozinho numa linha)
+  var isUmaLoja=lines.some(function(l){return /^Cod\s*Forn$/i.test(l);});
+
+  // Pré-scan: extrair pares EAN→qtd neste formato (qtd fica em linhas avulsas após a tabela)
+  // Estratégia: encontrar bloco "Seq Produtos a Receber … TOTAIS" e, dentro dele, mapear EAN→qtd
+  // A qtd "X,00" aparece DEPOIS de TOTAIS, na coluna Qtde — pegamos a 1ª ocorrência após EANs:
+  // Para o formato 1-loja: escanear EAN→próximo número "X,00" antes de nova linha EANs ou fim
+  var eanQtdMap={};
+  if(isUmaLoja){
+    for(var pi=0;pi<lines.length;pi++){
+      var eml=lines[pi].match(reEans);
+      if(eml){
+        var eans0=(eml[1].match(/\d{12,14}/g)||[]);
+        if(!eans0.length) continue;
+        // Buscar próximo "X,00" em até 40 linhas (a coluna de qtd fica bem depois)
+        for(var pj=pi+1;pj<Math.min(pi+40,lines.length);pj++){
+          var pjl=(lines[pj]||'').trim();
+          var qm0=pjl.match(/^(\d{1,4}),\d{2}$/);
+          if(qm0){var qtd0=parseInt(qm0[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd0;});break;}
+          if(reEans.test(pjl)) break; // próximo produto
+        }
+      }
+    }
+  }
 
   for(var i=0;i<lines.length;i++){
     var l=(lines[i]||'').trim();
     if(!l) continue;
 
+    // Capturar número do pedido (OS) — "2969366/ M" no topo ou "PEDIDO DE COMPRAS NNN"
     var pm=l.match(rePedido);
     if(pm){ currentOs=pm[1]; }
+    if(!currentOs && /^\d{5,}\/?\s*[A-Z]?\s*$/.test(l)){ currentOs=l.replace(/\D/g,''); }
 
-    // Capturar CNPJ do comprador — pode vir na mesma linha ou em outra
-    var reCnpjInline=/(\d{2}\.\d{3}\.\d{3}\/\d{4}\s*-\s*\d{2})/g;
-    var cnpjsInLine=[];var cm;reCnpjInline.lastIndex=0;
-    while((cm=reCnpjInline.exec(l))!==null){ var dd=cm[1].replace(/\D/g,''); if(dd.length===14) cnpjsInLine.push(dd); }
-    if(cnpjsInLine.length>=2){ currentCnpj=cnpjsInLine[cnpjsInLine.length-1]; }
-    else if(cnpjsInLine.length===1 && cnpjsInLine[0]!==fornecedorCnpj){ currentCnpj=cnpjsInLine[0]; }
+    // Capturar CNPJ do comprador
+    var cnpjsInLine=[];var cm;reCnpjFmt2.lastIndex=0;
+    while((cm=reCnpjFmt2.exec(l))!==null){ var dd=cm[1].replace(/\D/g,''); if(dd.length===14) cnpjsInLine.push(dd); }
+    if(!isUmaLoja){
+      if(cnpjsInLine.length>=2){ currentCnpj=cnpjsInLine[cnpjsInLine.length-1]; }
+      else if(cnpjsInLine.length===1 && cnpjsInLine[0]!==fornecedorCnpj){ currentCnpj=cnpjsInLine[0]; }
+    } else {
+      // No formato 1-loja, qualquer CNPJ diferente do fornecedor é o comprador
+      cnpjsInLine.forEach(function(c){if(c!==fornecedorCnpj&&!currentCnpj) currentCnpj=c;});
+    }
 
     if(/TOTAIS/i.test(l)){ pending=null; continue; }
+    if(/^Seq\s+Produtos/i.test(l)) continue;
 
     var em=l.match(reEans);
     if(em){
@@ -4810,7 +4844,17 @@ function parseRelPedSuprim(lines){
         for(var k=0;k<eans.length;k++){ if(typeof tabelaMap!=='undefined'&&tabelaMap&&tabelaMap[eans[k]]){chosen=eans[k];break;} }
         if(!chosen&&eans.length) chosen=eans[0];
         if(chosen){
-          items.push({cnpj:currentCnpj||'00000000000000',ean:chosen,desc:pending.desc,qtd:String(pending.qtd),os:currentOs});
+          // Usar qtd do pré-scan se disponível
+          var qtdFinal=eanQtdMap[chosen]||pending.qtd;
+          if(qtdFinal===1&&!eanQtdMap[chosen]){
+            for(var j=i+1;j<Math.min(i+15,lines.length);j++){
+              var jl=(lines[j]||'').trim();
+              var qm=jl.match(/^(\d{1,4}),\d{2}$/);
+              if(qm){qtdFinal=parseInt(qm[1],10)||1;break;}
+              if(/TOTAIS|EANs?:|DADOS|Valor|Custo|Bonif|Acr|ADVERTÊNCIA/i.test(jl)) break;
+            }
+          }
+          items.push({cnpj:currentCnpj||'00000000000000',ean:chosen,desc:pending.desc,qtd:String(qtdFinal),os:currentOs});
         }
         pending=null;
       }
@@ -4819,6 +4863,10 @@ function parseRelPedSuprim(lines){
 
     var prm=l.match(reProd);
     if(prm){ pending={desc:(prm[1]||'').trim(), qtd:parseInt(prm[2],10)||1}; continue; }
+
+    // Formato alternativo sem quantidade na linha
+    var prm2=l.match(reProdSemQtd);
+    if(prm2 && !pending){ pending={desc:(prm2[1]||'').trim(), qtd:1}; continue; }
 
     // fragmento de continuação do nome (ex.: "5ML")
     if(pending && l.length<=18 && /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .,%/+\-]*$/.test(l) && !/\d{1,4},\d{2}/.test(l)){
