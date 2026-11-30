@@ -4788,8 +4788,11 @@ function parseRelPedSuprim(lines){
   var reEans=/\bEANs?:\s*(.+)/i;
   var rePedido=/PEDIDO DE COMPRAS?\s*(\d{3,})/i;
   var reCnpjFmt2=/(\d{2}\.\d{3}\.\d{3}\/\d{4}\s*-\s*\d{2})/g;
-  // Pré-scan para detectar se é formato "1 loja por PDF" (Cod Forn aparece sozinho numa linha)
-  var isUmaLoja=lines.some(function(l){return /^Cod\s*Forn$/i.test(l);});
+  // Pré-scan para detectar se é formato "1 loja por PDF"
+  // No PDF.js (fullTextGeneric), "Cod Forn" aparece junto com "Seq Produtos a Receber" na mesma linha
+  // No pdftotext -layout, "Cod Forn" pode estar sozinho numa linha
+  var isUmaLoja=lines.some(function(l){return /Cod\s*Forn/i.test(l)&&/Seq\s*Produtos/i.test(l);})||
+                lines.some(function(l){return /^Cod\s*Forn$/i.test(l);});
 
   // Pré-scan: extrair pares EAN→qtd neste formato (qtd fica em linhas avulsas após a tabela)
   // Estratégia: encontrar bloco "Seq Produtos a Receber … TOTAIS" e, dentro dele, mapear EAN→qtd
@@ -4802,12 +4805,26 @@ function parseRelPedSuprim(lines){
       if(eml){
         var eans0=(eml[1].match(/\d{12,14}/g)||[]);
         if(!eans0.length) continue;
-        // Buscar próximo "X,00" em até 40 linhas (a coluna de qtd fica bem depois)
-        for(var pj=pi+1;pj<Math.min(pi+40,lines.length);pj++){
+        // Buscar qtd: pode ser linha só "X,00" (pdftotext) ou embutida no produto (PDF.js)
+        // Ex PDF.js: "14387 HYABAK UN 1 6,00 0,00 51,15..." → capturar 1º número antes de ",\d{2}"
+        // Buscar para trás (linha do produto fica ANTES de EANs:)
+        var qtd0Found=false;
+        // Primeiro: verificar linha anterior ao EANs: (produto com qtd embutida)
+        for(var pj=pi-1;pj>=Math.max(0,pi-5);pj--){
           var pjl=(lines[pj]||'').trim();
-          var qm0=pjl.match(/^(\d{1,4}),\d{2}$/);
-          if(qm0){var qtd0=parseInt(qm0[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd0;});break;}
-          if(reEans.test(pjl)) break; // próximo produto
+          // Linha produto com EMB e QTD: "... UN 1 6,00 ..." ou "... UN 6,00 ..."
+          var qmEmb=pjl.match(/\b[A-Z]{1,3}\s+(\d{1,4})\s+(\d{1,4}),\d{2}/);
+          if(qmEmb){var qtd0=parseInt(qmEmb[2],10)||parseInt(qmEmb[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd0;});qtd0Found=true;break;}
+          if(reEans.test(pjl)) break;
+        }
+        // Segundo: buscar para frente (pdftotext: qtd em linha própria)
+        if(!qtd0Found){
+          for(var pj=pi+1;pj<Math.min(pi+40,lines.length);pj++){
+            var pjl=(lines[pj]||'').trim();
+            var qm0=pjl.match(/^(\d{1,4}),\d{2}$/);
+            if(qm0){var qtd0=parseInt(qm0[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd0;});break;}
+            if(reEans.test(pjl)) break; // próximo produto
+          }
         }
       }
     }
@@ -4829,8 +4846,14 @@ function parseRelPedSuprim(lines){
       if(cnpjsInLine.length>=2){ currentCnpj=cnpjsInLine[cnpjsInLine.length-1]; }
       else if(cnpjsInLine.length===1 && cnpjsInLine[0]!==fornecedorCnpj){ currentCnpj=cnpjsInLine[0]; }
     } else {
-      // No formato 1-loja, qualquer CNPJ diferente do fornecedor é o comprador
-      cnpjsInLine.forEach(function(c){if(c!==fornecedorCnpj&&!currentCnpj) currentCnpj=c;});
+      // No formato 1-loja, pode haver 2 CNPJs na mesma linha (fornecedor + comprador)
+      // O comprador fica à direita (último), ou é o único diferente do fornecedor
+      if(cnpjsInLine.length>=2){
+        // Pegar o último (comprador/loja fica à direita no layout)
+        currentCnpj=cnpjsInLine[cnpjsInLine.length-1];
+      } else if(cnpjsInLine.length===1 && cnpjsInLine[0]!==fornecedorCnpj){
+        currentCnpj=cnpjsInLine[0];
+      }
     }
 
     if(/TOTAIS/i.test(l)){ pending=null; continue; }
@@ -4864,9 +4887,16 @@ function parseRelPedSuprim(lines){
     var prm=l.match(reProd);
     if(prm){ pending={desc:(prm[1]||'').trim(), qtd:parseInt(prm[2],10)||1}; continue; }
 
-    // Formato alternativo sem quantidade na linha
+    // Formato alternativo: "{cod} {NOME} {EMB} {qtd1} {qtd2},00 ..." (PDF.js une tudo numa linha)
     var prm2=l.match(reProdSemQtd);
-    if(prm2 && !pending){ pending={desc:(prm2[1]||'').trim(), qtd:1}; continue; }
+    if(prm2 && !pending){
+      var qtd2=1;
+      // Tentar extrair qtd da própria linha: padrão "UN N X,00" ou " N X,00"
+      var qemb2=l.match(/\b[A-Z]{1,3}\s+(\d{1,4})\s+(\d{1,4}),\d{2}/);
+      if(qemb2) qtd2=parseInt(qemb2[2],10)||parseInt(qemb2[1],10)||1;
+      pending={desc:(prm2[1]||'').trim(), qtd:qtd2};
+      continue;
+    }
 
     // fragmento de continuação do nome (ex.: "5ML")
     if(pending && l.length<=18 && /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .,%/+\-]*$/.test(l) && !/\d{1,4},\d{2}/.test(l)){
@@ -6886,6 +6916,7 @@ try{ aplicarNovosProdutosNasTabelas(); }catch(e){ console.warn('aplicarNovosProd
 try{ var PRODUTOS_REMOVIDOS=["7896006297895", "7896006298823", "7896006298830", "7896006212683"]; for(var i=tabelaState8.length-1;i>=0;i--){ if(PRODUTOS_REMOVIDOS.indexOf(tabelaState8[i].EAN)>=0) tabelaState8.splice(i,1); } }catch(e){ console.warn('removidos:', e); }
 
 try{ rebuildTabelaMap(); }catch(e){ console.warn('rebuildTabelaMap:', e); }
+if(typeof ESTOQUE_FF_MAP==='undefined') window.ESTOQUE_FF_MAP={};
 try{ renderTabela(); }catch(e){ console.warn('renderTabela:', e); }
 try{ renderActionBar(); }catch(e){ console.warn('renderActionBar:', e); }
 try{ renderHistorico(); }catch(e){ console.warn('renderHistorico:', e); }
@@ -6959,7 +6990,7 @@ async function verificarEstoqueFF(auto){
 
 
 // Estoque da F&F mostrado na tabela de oferta (preenchido por sincronizarCatalogoFF)
-var ESTOQUE_FF_MAP={};
+if(typeof ESTOQUE_FF_MAP==='undefined') var ESTOQUE_FF_MAP={};
 function celulaEstoqueFF(ean){
   var q=ESTOQUE_FF_MAP[ean];
   if(q===undefined)return '';
