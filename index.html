@@ -4199,7 +4199,7 @@ async function extractConsincoColumns(pdf){
     all.forEach(function(i){if(/^EANs?:/i.test(i.text)){eansByY[i.y]=(eansByY[i.y]||0)+1;}});
     var eanY=null,eanMax=0;
     Object.keys(eansByY).forEach(function(y){if(eansByY[y]>eanMax){eanMax=eansByY[y];eanY=Number(y);}});
-    if(!eanY||eanMax<2) continue; // pular páginas sem produtos (assinatura etc)
+    if(!eanY||eanMax<1) continue; // pular páginas sem produtos (assinatura etc)
 
     var eanItems=all.filter(function(i){return i.y===eanY&&/^EANs?:/i.test(i.text);}).sort(function(a,b){return a.x-b.x;});
     var nProducts=eanItems.length;
@@ -4394,11 +4394,16 @@ async function lerUmPDF(file){
     {
       const pg1=await pdf.getPage(1);const c1=await pg1.getTextContent();
       const hasEANs=c1.items.some(function(i){return /^EANs?:/i.test((i.str||'').trim());});
-      // Debug: logar todos os items para entender estrutura
-      console.log('[DETECT] items str:', c1.items.map(function(i){return i.str;}).filter(Boolean).join('|'));
-      console.log('[DETECT] hasEANs:', hasEANs);
       if(hasEANs){
-        return await extractConsincoColumns(pdf);
+        // Contar quantos EANs: há na mesma linha Y — se >=2 é multi-produto (colunas), senão é 1-loja
+        var eanYCount={};
+        c1.items.forEach(function(i){if(/^EANs?:/i.test((i.str||'').trim())){var y=Math.round(i.transform[5]);eanYCount[y]=(eanYCount[y]||0)+1;}});
+        var maxEanY=Math.max.apply(null,Object.values(eanYCount).concat([0]));
+        console.log('[DETECT] hasEANs:', hasEANs, 'maxEanY:', maxEanY, 'eanYCount:', eanYCount);
+        if(maxEanY>=2){
+          return await extractConsincoColumns(pdf);
+        }
+        // 1 produto por linha: usar fullTextGeneric direto via fluxo normal abaixo
       }
       // Detecção do formato "Soft Fácil" (PEDIDO DE COMPRA / No. RECEBIMENTO / CODIGO ANTIGO)
       const isSoftFacil=c1.items.some(function(i){return (i.str||'').trim().indexOf('CODIGO ANTIGO')>=0;})
