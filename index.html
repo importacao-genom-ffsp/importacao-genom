@@ -4527,11 +4527,7 @@ async function lerUmPDF(file){
          &&gLines.some(function(l){return /\bEANs?:/i.test(l);}));
     if(isRelPedSuprimFmt){
       // Formato Consinco: o texto posicional destrói as linhas EANs — usar genérico direto
-      var dbgLines=fullTextGeneric.split('\n').filter(Boolean);
-      console.log('[RELPEDSUPRM] '+dbgLines.length+' lines:\n'+dbgLines.map(function(l,i){return i+': '+l;}).join('\n'));
-      var dbgResult=parsearPedidoA7(fullTextGeneric);
-      console.log('[RELPEDSUPRM] result items:', dbgResult.items.length, JSON.stringify(dbgResult.items));
-      return dbgResult;
+      return parsearPedidoA7(fullTextGeneric);
     }
     // Demais formatos: texto posicional é melhor (A7, GranFarma, etc.)
     var result=parsearPedidoA7(fullText);
@@ -4894,29 +4890,25 @@ function parseRelPedSuprim(lines){
       // Formato PDF.js 1-loja: o nome fica 1-2 linhas ANTES de EANs: sem pending setado
       // Linha anterior pode ser "HYABAK 0.15% SOL OFTALMICA 10ML6,000,00..." (nome+qtd)
       if(!pending && isUmaLoja){
-        console.log('[RELPEDSUPRM][EANs] found at i='+i+', searching back from i-1='+(i-1)+' to '+Math.max(0,i-6));
         for(var bi=i-1;bi>=Math.max(0,i-6);bi--){
           var bl=(lines[bi]||'').trim();
-          console.log('[RELPEDSUPRM][bi='+bi+'] bl='+JSON.stringify(bl));
           // Linha de nome: começa com letra, tem conteúdo relevante, não é cabeçalho/CNPJ
-          if(!bl||/^(UN|EMB|TOTAIS|EANs?:|Cod|Seq|Canc|Valor|Custo|Dados|DADOS|FATURAMENTO|ENTREGA|COBRANÇA)/i.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-header');continue;}
-          if(/^\d{2}\.\d{3}/.test(bl)||/^\(/.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-cnpj');continue;}
+          if(!bl||/^(UN|EMB|TOTAIS|EANs?:|Cod|Seq|Canc|Valor|Custo|Dados|DADOS|FATURAMENTO|ENTREGA|COBRANÇA)/i.test(bl)) continue;
+          if(/^\d{2}\.\d{3}/.test(bl)||/^\(/.test(bl)) continue;
           // Pode ser linha de embalagem "UN  1" — pular
-          if(/^[A-Z]{1,3}\s*\d*$/.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-emb');continue;}
+          if(/^[A-Z]{1,3}\s*\d*$/.test(bl)) continue;
           // Extrai desc e qtd: "NOME...X,00..." → primeira ocorrência de X,00 é a qtd
           if(/[A-Za-zÀ-ÿ]/.test(bl)){
             var qmFirst2=bl.match(/(\d{1,4}),\d{2}/);
             var qtdFromLine=qmFirst2?parseInt(qmFirst2[1],10)||1:1;
             // Descrição: tudo antes do primeiro X,00 (ou a linha toda se sem X,00)
             var descFromLine=qmFirst2?bl.substring(0,bl.indexOf(qmFirst2[0])).trim():bl;
-            console.log('[RELPEDSUPRM][bi='+bi+'] desc='+JSON.stringify(descFromLine)+' qtd='+qtdFromLine);
             if(descFromLine.length>2){
               pending={desc:descFromLine,qtd:qtdFromLine};
               break;
             }
           }
         }
-        console.log('[RELPEDSUPRM] after back-search pending='+JSON.stringify(pending));
       }
       if(pending){
         var eans=(em[1].match(/\d{12,14}/g)||[]);
