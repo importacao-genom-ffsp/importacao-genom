@@ -4394,6 +4394,9 @@ async function lerUmPDF(file){
     {
       const pg1=await pdf.getPage(1);const c1=await pg1.getTextContent();
       const hasEANs=c1.items.some(function(i){return /^EANs?:/i.test((i.str||'').trim());});
+      // Debug: logar todos os items para entender estrutura
+      console.log('[DETECT] items str:', c1.items.map(function(i){return i.str;}).filter(Boolean).join('|'));
+      console.log('[DETECT] hasEANs:', hasEANs);
       if(hasEANs){
         return await extractConsincoColumns(pdf);
       }
