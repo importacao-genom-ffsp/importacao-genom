@@ -4863,6 +4863,29 @@ function parseRelPedSuprim(lines){
 
     var em=l.match(reEans);
     if(em){
+      // Formato PDF.js 1-loja: o nome fica 1-2 linhas ANTES de EANs: sem pending setado
+      // Linha anterior pode ser "HYABAK 0.15% SOL OFTALMICA 10ML6,000,00..." (nome+qtd)
+      if(!pending && isUmaLoja){
+        for(var bi=i-1;bi>=Math.max(0,i-4);bi--){
+          var bl=(lines[bi]||'').trim();
+          // Linha de nome: começa com letra, tem conteúdo relevante, não é cabeçalho/CNPJ
+          if(!bl||/^(UN|EMB|TOTAIS|EANs?:|Cod|Seq|Canc|Valor|Custo|Dados|DADOS|FATURAMENTO|ENTREGA|COBRANÇA)/i.test(bl)) continue;
+          if(/^\d{2}\.\d{3}/.test(bl)||/^\(/.test(bl)) continue;
+          // Pode ser linha de embalagem "UN  1" — pular
+          if(/^[A-Z]{1,3}\s*\d*$/.test(bl)) continue;
+          // Extrai desc e qtd: "NOME...X,00..." → primeira ocorrência de X,00 é a qtd
+          if(/[A-Za-zÀ-ÿ]/.test(bl)){
+            var qmFirst2=bl.match(/(\d{1,4}),\d{2}/);
+            var qtdFromLine=qmFirst2?parseInt(qmFirst2[1],10)||1:1;
+            // Descrição: tudo antes do primeiro X,00 (ou a linha toda se sem X,00)
+            var descFromLine=qmFirst2?bl.substring(0,bl.indexOf(qmFirst2[0])).trim():bl;
+            if(descFromLine.length>2){
+              pending={desc:descFromLine,qtd:qtdFromLine};
+              break;
+            }
+          }
+        }
+      }
       if(pending){
         var eans=(em[1].match(/\d{12,14}/g)||[]);
         var chosen='';
