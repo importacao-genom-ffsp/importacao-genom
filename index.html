@@ -4833,10 +4833,23 @@ function parseRelPedSuprim(lines){
         }
         // Buscar para FRENTE (pdftotext: qtd em linha própria após EANs:)
         if(!qtd0Found){
-          for(var pj=pi+1;pj<Math.min(pi+40,lines.length);pj++){
+          for(var pj=pi+1;pj<Math.min(pi+80,lines.length);pj++){
             var pjl=(lines[pj]||'').trim();
             var qm0=pjl.match(/^(\d{1,4}),\d{2}$/);
             if(qm0){var qtd0=parseInt(qm0[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd0;});break;}
+            if(reEans.test(pjl)) break;
+          }
+        }
+        // Também buscar para TRÁS mais longe (PDF.js mistura linhas)
+        if(!qtd0Found){
+          for(var pj=pi-1;pj>=Math.max(0,pi-80);pj--){
+            var pjl=(lines[pj]||'').trim();
+            if(/^Qtde?$/i.test(pjl)){
+              // A qtd está na linha antes (ordem decrescente de Y)
+              var pjPrev=(lines[pj-1]||'').trim();
+              var qm1=pjPrev.match(/^(\d{1,4}),\d{2}$/);
+              if(qm1){var qtd1=parseInt(qm1[1],10)||1;eans0.forEach(function(e){eanQtdMap[e]=qtd1;});qtd0Found=true;break;}
+            }
             if(reEans.test(pjl)) break;
           }
         }
@@ -4851,7 +4864,8 @@ function parseRelPedSuprim(lines){
     // Capturar número do pedido (OS) — "2969366/ M" no topo ou "PEDIDO DE COMPRAS NNN"
     var pm=l.match(rePedido);
     if(pm){ currentOs=pm[1]; }
-    if(!currentOs && /^\d{5,}\/?\s*[A-Z]?\s*$/.test(l)){ currentOs=l.replace(/\D/g,''); }
+    // Número isolado de 5-10 dígitos (ex: "2969366") = número do pedido (formato 1-loja PDF.js)
+    if(!currentOs && /^\d{5,10}$/.test(l)){ currentOs=l; }
 
     // Capturar CNPJ do comprador
     var cnpjsInLine=[];var cm;reCnpjFmt2.lastIndex=0;
@@ -4870,7 +4884,9 @@ function parseRelPedSuprim(lines){
       }
     }
 
-    if(/TOTAIS/i.test(l)){ pending=null; continue; }
+    // Não pular linha com TOTAIS se ela também contiver EANs: (caso "EANs: 3662042000058 TOTAIS")
+    var hasEansLabel=reEans.test(l);
+    if(/TOTAIS/i.test(l) && !hasEansLabel){ pending=null; continue; }
     if(/^Seq\s+Produtos/i.test(l)) continue;
 
     var em=l.match(reEans);
@@ -4878,25 +4894,29 @@ function parseRelPedSuprim(lines){
       // Formato PDF.js 1-loja: o nome fica 1-2 linhas ANTES de EANs: sem pending setado
       // Linha anterior pode ser "HYABAK 0.15% SOL OFTALMICA 10ML6,000,00..." (nome+qtd)
       if(!pending && isUmaLoja){
-        for(var bi=i-1;bi>=Math.max(0,i-4);bi--){
+        console.log('[RELPEDSUPRM][EANs] found at i='+i+', searching back from i-1='+(i-1)+' to '+Math.max(0,i-6));
+        for(var bi=i-1;bi>=Math.max(0,i-6);bi--){
           var bl=(lines[bi]||'').trim();
+          console.log('[RELPEDSUPRM][bi='+bi+'] bl='+JSON.stringify(bl));
           // Linha de nome: começa com letra, tem conteúdo relevante, não é cabeçalho/CNPJ
-          if(!bl||/^(UN|EMB|TOTAIS|EANs?:|Cod|Seq|Canc|Valor|Custo|Dados|DADOS|FATURAMENTO|ENTREGA|COBRANÇA)/i.test(bl)) continue;
-          if(/^\d{2}\.\d{3}/.test(bl)||/^\(/.test(bl)) continue;
+          if(!bl||/^(UN|EMB|TOTAIS|EANs?:|Cod|Seq|Canc|Valor|Custo|Dados|DADOS|FATURAMENTO|ENTREGA|COBRANÇA)/i.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-header');continue;}
+          if(/^\d{2}\.\d{3}/.test(bl)||/^\(/.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-cnpj');continue;}
           // Pode ser linha de embalagem "UN  1" — pular
-          if(/^[A-Z]{1,3}\s*\d*$/.test(bl)) continue;
+          if(/^[A-Z]{1,3}\s*\d*$/.test(bl)){console.log('[RELPEDSUPRM][bi='+bi+'] skip-emb');continue;}
           // Extrai desc e qtd: "NOME...X,00..." → primeira ocorrência de X,00 é a qtd
           if(/[A-Za-zÀ-ÿ]/.test(bl)){
             var qmFirst2=bl.match(/(\d{1,4}),\d{2}/);
             var qtdFromLine=qmFirst2?parseInt(qmFirst2[1],10)||1:1;
             // Descrição: tudo antes do primeiro X,00 (ou a linha toda se sem X,00)
             var descFromLine=qmFirst2?bl.substring(0,bl.indexOf(qmFirst2[0])).trim():bl;
+            console.log('[RELPEDSUPRM][bi='+bi+'] desc='+JSON.stringify(descFromLine)+' qtd='+qtdFromLine);
             if(descFromLine.length>2){
               pending={desc:descFromLine,qtd:qtdFromLine};
               break;
             }
           }
         }
+        console.log('[RELPEDSUPRM] after back-search pending='+JSON.stringify(pending));
       }
       if(pending){
         var eans=(em[1].match(/\d{12,14}/g)||[]);
