@@ -4519,6 +4519,7 @@ async function lerUmPDF(file){
          &&gLines.some(function(l){return /\bEANs?:/i.test(l);}));
     if(isRelPedSuprimFmt){
       // Formato Consinco: o texto posicional destrói as linhas EANs — usar genérico direto
+      console.log('[RELPEDSUPRM] fullTextGeneric lines:', fullTextGeneric.split('\n').slice(0,45));
       return parsearPedidoA7(fullTextGeneric);
     }
     // Demais formatos: texto posicional é melhor (A7, GranFarma, etc.)
