@@ -1901,6 +1901,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
   <div class="sec-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
     <span><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Estoque F&amp;F <span id="ff-pos" style="font-weight:400;font-size:11px;opacity:.75;margin-left:8px;"></span></span>
     <span style="display:flex;align-items:center;gap:8px;">
+      <button id="ff-auth" type="button" title="Entrar com o login do app Estoque FFSP" style="display:inline-flex;align-items:center;gap:4px;background:#ffd666;color:#3a2a00;border:0;border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">🔒 Estoque com 1h de atraso · Entrar</button>
       <span id="ff-ultima-varredura" style="font-size:11px;font-weight:400;color:rgba(255,255,255,.5);"></span>
       <button id="ff-btn-atualizar" onclick="sessionStorage.setItem('genom_reload_tab','5');location.reload()" title="Atualizar estoque agora" style="display:inline-flex;align-items:center;gap:4px;background:transparent;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 8a5.5 5.5 0 1011 0 5.5 5.5 0 00-9.4-3.9"/><polyline points="2,2 2.5,5 5.5,4.5"/></svg></span>Atualizar</button>
     </span>
@@ -1932,7 +1933,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
     <div class="ff-view" id="ffv-pedidos" hidden>
       <form id="ff-login" class="ff-box" hidden autocomplete="on">
         <b>Entre com o login do app Estoque FFSP</b>
-        <p class="ff-muted">Os pré-pedidos são os mesmos do app no celular. Só você vê os seus.</p>
+        <p class="ff-muted">Use o mesmo setor e senha do app. Com o login, o estoque aparece na hora (setores prioritários); sem login, ele chega com 1 hora de atraso. O HTML lembra o login neste computador. Os pré-pedidos são os mesmos do app no celular.</p>
         <div class="ff-grid2">
           <label>Setor<input id="ff-l-setor" inputmode="numeric" autocomplete="username" placeholder="Número do seu setor"></label>
           <label>Senha<input id="ff-l-senha" type="password" autocomplete="current-password"></label>
@@ -7027,7 +7028,8 @@ async function verificarEstoqueFF(auto){
     return;
   }
   var est={};lista.forEach(function(p){est[p.ean]=p;});
-  var pos=lista.length?(lista[0].posicao||''):'';
+  var pos=lista.length?(lista[0].posicao||(lista[0].lido_em?'leitura '+new Date(lista[0].lido_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')):'';
+  var _atraso=window.ffEstoqueAtrasado?window.ffEstoqueAtrasado():false;
   var eans={};ROWS.forEach(function(row){if(!isExcluded(row)){eans[row.ean]=eans[row.ean]||{qtd:0,produto:row._produto||row.desc||row.ean};eans[row.ean].qtd+=row.qtd;}});
   var zerados=[],parciais=[];
   Object.keys(eans).forEach(function(ean){
@@ -7037,7 +7039,7 @@ async function verificarEstoqueFF(auto){
   });
   zerados.forEach(function(z){if(!EXCLUSOES.some(function(e){return e.ean===z.ean;}))EXCLUSOES.push({ean:z.ean,produto:z.produto,motivo:'Sem estoque F&F'});});
   if(zerados.length){renderExclTags();resolveRows();}
-  var html='<b><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Estoque F&amp;F</b> <span style="color:var(--text3);">(posição '+(pos||'—')+')</span><br>';
+  var html='<b><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Estoque F&amp;F</b> <span style="color:var(--text3);">(posição '+(pos||'—')+')</span>'+(_atraso?' <span style="color:#9a5b00;font-weight:700;">· estoque com 1h de atraso: entre com seu login na aba Estoque F&amp;F para ver na hora</span>':'')+'<br>';
   html+=zerados.length?'<span style="color:var(--danger);font-weight:700;">'+zerados.length+' produto(s) sem estoque excluído(s) do pedido</span>: '+zerados.map(function(z){return z.produto;}).join(', ')+'. Eles estão no Rel. Faltas.':'<span style="color:var(--success,#1e7a46);font-weight:700;">Todos os produtos do pedido têm estoque.</span>';
   if(parciais.length)html+='<br><span style="color:#9a5b00;font-weight:700;">Estoque menor que o pedido:</span> '+parciais.map(function(p){return p.produto+' (pedido '+p.pedido+', estoque '+p.estoque+')';}).join(' · ');
   if(box)box.innerHTML=html;
@@ -7651,7 +7653,7 @@ document.addEventListener('keydown', function(e){
       FF.produtos = l.map(function(p){ return { ean: p.ean, nome: p.nome, estoque: +p.estoque || 0, pf: p.pf != null ? +p.pf : null, desc_max: null }; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); });
       FF.pm = {}; FF.produtos.forEach(function(p){ FF.pm[p.ean] = p; });
       ffDetectarMudancas(FF.produtos);
-      FF.pos = l.length ? (l[0].posicao || '') : '';
+      FF.pos = l.length ? (l[0].posicao || (l[0].lido_em ? 'leitura ' + new Date(l[0].lido_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')) : '';
       $('ff-pos').textContent = FF.pos ? '· posição Sales Farma ' + FF.pos : '';
       // Se leituras estava vazia, usa lido_em do primeiro produto como timestamp
       if (!FF_ultimaVarredura && l.length && l[0].lido_em) FF_ultimaVarredura = l[0].lido_em;
@@ -7747,11 +7749,18 @@ document.addEventListener('keydown', function(e){
     var s = (await FF.sb.auth.getSession()).data.session;
     if (s) await entrou(s.user); else { $('ff-login').hidden = false; $('ff-ped-area').hidden = true; }
   }
+  function ffAuthUI(){
+    var b = $('ff-auth'); if (!b) return;
+    if (!FF.rep) { b.textContent = '🔒 Estoque com 1h de atraso · Entrar'; b.style.background = '#ffd666'; b.style.color = '#3a2a00'; b.title = 'Entrar com o login do app Estoque FFSP'; }
+    else if (FF.rep.prioritario) { b.textContent = '✓ Setor ' + FF.rep.setor + ' · estoque na hora'; b.style.background = 'rgba(255,255,255,.15)'; b.style.color = '#fff'; b.title = 'Logado. Para sair, abra Pré-pedidos.'; }
+    else { b.textContent = 'Setor ' + FF.rep.setor + ' · estoque com 1h de atraso'; b.style.background = 'rgba(255,255,255,.15)'; b.style.color = '#fff'; b.title = 'Este setor não é prioritário: o estoque chega com 1 hora de atraso.'; }
+  }
+  window.ffEstoqueAtrasado = function(){ return !(FF.rep && FF.rep.prioritario); };
   async function entrou(user){
     var r = await FF.sb.from('reps').select('*').eq('user_id', user.id).maybeSingle();
     if (!r.data) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Este setor não está cadastrado no app.'; return; }
     if (r.data.trocar_senha) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Primeiro acesso: crie sua senha no app Estoque FFSP (estoque-ffsp.github.io) e depois entre aqui.'; return; }
-    FF.user = user; FF.rep = r.data;
+    FF.user = user; FF.rep = r.data; ffAuthUI();
     $('ff-login').hidden = true; $('ff-ped-area').hidden = false;
     $('ff-quem').textContent = 'Setor ' + FF.rep.setor;
     var p = await FF.sb.rpc('produtos_app');
@@ -7864,7 +7873,7 @@ document.addEventListener('keydown', function(e){
       if (r.error) { er.hidden = false; er.textContent = 'Setor ou senha incorretos.'; return; }
       $('ff-l-senha').value = ''; await entrou(r.data.user);
     };
-    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); FF.rep = null; FF.peds = []; $('ff-ped-area').hidden = true; $('ff-login').hidden = false; $('ff-n-ped').textContent = '⊗'; };
+    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); FF.rep = null; FF.peds = []; $('ff-ped-area').hidden = true; $('ff-login').hidden = false; $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
     $('ff-novo').onclick = function(){ abrirForm(null); };
     $('ff-f-cancelar').onclick = function(){ $('ff-form').hidden = true; };
     $('ff-levar').onclick = levar;
@@ -7882,7 +7891,13 @@ document.addEventListener('keydown', function(e){
     };
     mostrar('estoque');
     ffPedirPermissaoNotif();
+    $('ff-auth').onclick = function(){ mostrar('pedidos'); var f = $('ff-l-setor'); if (f && !$('ff-login').hidden) f.focus(); $('panel5').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    ffAuthUI();
     carregarEstoque();
+    // Login salvo neste computador: reconhece o setor ao abrir o HTML
+    if (localStorage.getItem('ff-estoque-auth')) {
+      cliente().then(function(sb){ return sb.auth.getSession(); }).then(function(r){ var s = r.data.session; if (s && !FF.rep) return entrou(s.user); }).catch(function(){});
+    }
     // Atualiza ao voltar para a aba (após 10 min fora)
     var FF_ultimaChecagem = Date.now();
     document.addEventListener('visibilitychange', function(){
