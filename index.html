@@ -1901,6 +1901,8 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
   <div class="sec-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
     <span><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Estoque F&amp;F <span id="ff-pos" style="font-weight:400;font-size:11px;opacity:.75;margin-left:8px;"></span></span>
     <span style="display:flex;align-items:center;gap:8px;">
+      <span id="ff-uf-nome" style="font-size:11px;font-weight:700;color:#fff;"></span>
+      <select id="ff-uf" hidden title="Escolha a F&amp;F" style="font-size:11px;font-weight:700;border-radius:4px;border:0;padding:3px 6px;font-family:var(--sans);cursor:pointer;"></select>
       <button id="ff-auth" type="button" title="Entrar com o login do app Estoque FFSP" style="display:inline-flex;align-items:center;gap:4px;background:#ffd666;color:#3a2a00;border:0;border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">🔒 Estoque com 1h de atraso · Entrar</button>
       <span id="ff-ultima-varredura" style="font-size:11px;font-weight:400;color:rgba(255,255,255,.5);"></span>
       <button id="ff-btn-atualizar" onclick="sessionStorage.setItem('genom_reload_tab','5');location.reload()" title="Atualizar estoque agora" style="display:inline-flex;align-items:center;gap:4px;background:transparent;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 8a5.5 5.5 0 1011 0 5.5 5.5 0 00-9.4-3.9"/><polyline points="2,2 2.5,5 5.5,4.5"/></svg></span>Atualizar</button>
@@ -2330,6 +2332,40 @@ window.PF_FF=window.PF_FF||{};
 function ufDaFF(cnpj){return FF_UF[String(cnpj||'').replace(/\D/g,'')]||'SP';}
 function cnpjFFConfig(){var el=document.getElementById('cfg-cnpj-dist');return (el&&el.value)||CONFIG.cnpjDist;}
 function aliqFF(cnpj){var u=ufDaFF(cnpj||cnpjFFConfig());return u==='BA'?'20,5%':(u==='SE'?'19%':'18%');}
+// ===== Região do setor logado (BA/SE) e F&F pelo estado do cliente =====
+var FF_POR_UF={SP:'10854165000850',BA:'10854165000265',SE:'10854165000699'};
+window.FF_REGIAO=(function(){try{var v=JSON.parse(localStorage.getItem('ff_regiao')||'null');return Array.isArray(v)&&v.length?v:['SP'];}catch(e){return ['SP'];}})();
+window.UF_CLIENTE=(function(){try{return JSON.parse(localStorage.getItem('ff_uf_cliente')||'{}')||{};}catch(e){return {};}})();
+function regiaoAuto(){return window.FF_REGIAO.some(function(u){return u!=='SP';});}
+function cnpj14(c){return String(c||'').replace(/\D/g,'').padStart(14,'0');}
+// F&F do cliente pelo estado dele (só para setores de BA/SE); null = usa a da Config
+function ffDoCliente(cnpj){if(!regiaoAuto())return null;var u=window.UF_CLIENTE[cnpj14(cnpj)];return (u&&window.FF_REGIAO.indexOf(u)>=0)?FF_POR_UF[u]:null;}
+var _ufTentados={},_ufBuscando=false;
+async function descobrirUFs(){
+  if(!regiaoAuto()||_ufBuscando||!ROWS.length)return;
+  var falta=[...new Set(ROWS.map(function(r){return cnpj14(r.cnpj);}))].filter(function(c){return !window.UF_CLIENTE[c]&&!_ufTentados[c];});
+  if(!falta.length)return;
+  _ufBuscando=true;falta.forEach(function(c){_ufTentados[c]=1;});
+  var achou=0;
+  try{
+    // 1º cadastro de clientes do Sales (gravado pela varredura); 2º consulta pública de CNPJ
+    if(window.ffClientesUF){var l=await window.ffClientesUF(falta);(l||[]).forEach(function(x){if(x&&x.uf){window.UF_CLIENTE[x.cnpj]=x.uf;achou++;}});}
+    var resto=falta.filter(function(c){return !window.UF_CLIENTE[c];});
+    for(var i=0;i<resto.length&&i<40;i++){
+      try{var r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+resto[i]);if(r.ok){var j=await r.json();if(j&&j.uf){window.UF_CLIENTE[resto[i]]=String(j.uf).toUpperCase();achou++;}}}catch(e){}
+    }
+    try{localStorage.setItem('ff_uf_cliente',JSON.stringify(window.UF_CLIENTE));}catch(e){}
+  }finally{_ufBuscando=false;}
+  var sem=falta.filter(function(c){return !window.UF_CLIENTE[c];}).length;
+  if(achou){
+    // refaz a conferência de estoque com a F&F certa de cada cliente
+    var tinhaEstoque=EXCLUSOES.some(function(e){return /^Sem estoque F&F/.test(e.motivo||'');});
+    if(tinhaEstoque){for(var k=EXCLUSOES.length-1;k>=0;k--)if(/^Sem estoque F&F/.test(EXCLUSOES[k].motivo||''))EXCLUSOES.splice(k,1);if(typeof renderExclTags==='function')renderExclTags();}
+    resolveRows();
+    if(tinhaEstoque&&typeof verificarEstoqueFF==='function')verificarEstoqueFF(true);
+  }
+  if(sem)showToast(sem+' cliente(s) sem estado identificado: ficaram na F&F da Config','warning');
+}
 function pfFF(ean,pfSP,cnpjDist){var u=ufDaFF(cnpjDist||cnpjFFConfig());var p=window.PF_FF[ean];if(u!=='SP'&&p&&p[u])return +p[u];return parseFloat(pfSP)||0;}
 function salvarSetorLS(val){
   var v=(val||'').trim();
@@ -3481,7 +3517,7 @@ function getIdCondicao(cond,exc){
   return exc?(exc.idGeral||getIdBase()):getIdBase();
 }
 
-function isExcluded(r){return EXCLUSOES.some(e=>e.ean===r.ean);}
+function isExcluded(r){return EXCLUSOES.some(e=>e.ean===r.ean&&(!e.uf||e.uf===ufDaFF(r._cnpjDist)));}
 
 function dedupRows(){
   // Agrupa por cnpj+ean, soma quantidades, mantém primeiro item
@@ -3505,11 +3541,12 @@ function resolveRows(){
   REPORT.notFound=[];
   ROWS.forEach(r=>{
     const exc=getExcecao(r.cnpj);const tb=tabelaMap[r.ean];
-    r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):CONFIG.cnpjDist;
+    r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):(ffDoCliente(r.cnpj)||CONFIG.cnpjDist);
     if(tb){r._produto=tb.PRODUTO;r._desconto=tb.DESC;r._condicao=tb.CONDICAO;r._idCondicao=getIdCondicao(tb.CONDICAO,exc);r._pf18=pfFF(r.ean,tb.PF18,r._cnpjDist);r._flag=false;}
     else{var _d=(r.desc||'').trim().replace(/\s{2,}.*/,'').replace(/\s+\d{13}.*/,'').trim();r._produto=_d||r.ean;r._desconto=0;r._condicao='GERAL';r._idCondicao=getIdCondicao('GERAL',exc);r._pf18=0;r._flag=true;if(!REPORT.notFound.some(function(x){return x.ean===r.ean;}))REPORT.notFound.push({ean:r.ean,produto:r._produto});}
   });
   renderReport();renderReview();renderExport();
+  descobrirUFs();
 }
 
 function precoItem(r){return r._pf18*(1-(r._desconto/100));}
@@ -4724,7 +4761,7 @@ function parsePedidoCompra(lines){
     if(/^\d{6,7}$/.test(l) && currentOs===''){currentOs=l.trim();continue;}
     // CNPJ cliente: 14 dígitos no início (sem pontuação), ignorar F&F
     var cm=l.match(/^(\d{14})\s/);
-    if(cm && cm[1]!=='10854165000850'){currentCnpj=cm[1];continue;}
+    if(cm && !FF_UF[cm[1]]){currentCnpj=cm[1];continue;}
     // Início da tabela de produtos: "Pedido Compra =" ou "Produtos Pedido"
     if(l.indexOf('Pedido Compra =')>=0 || l.indexOf('Produtos Pedido')>=0){
       prodStart=i; break;
@@ -4738,7 +4775,7 @@ function parsePedidoCompra(lines){
 
     // Novo CNPJ (próximo pedido no mesmo PDF)
     var nc=l.match(/^(\d{14})\s/);
-    if(nc && nc[1]!=='10854165000850'){currentCnpj=nc[1];continue;}
+    if(nc && !FF_UF[nc[1]]){currentCnpj=nc[1];continue;}
     // Novo OS
     if(/^\d{6,7}$/.test(l)){
       var maybeOs=l.trim();
@@ -7025,27 +7062,33 @@ async function verificarEstoqueFF(auto){
   var box=document.getElementById('estoque-ff-box');
   if(!ROWS.length){if(!auto)showToast('Processe um pedido primeiro','warning');return;}
   if(box){box.style.display='block';box.innerHTML='⏳ Consultando o estoque da F&amp;F…';}
-  var lista;
+  // estoque de cada F&F presente no pedido (SP, BA, SE)
+  var ufsPed=[...new Set(ROWS.map(function(r){return ufDaFF(r._cnpjDist);}))];
+  var estUF={},lista=[];
   try{
     var tk=window.ffBearer?await window.ffBearer():ESTOQUE_FF_KEY;
-    var r=await fetch(ESTOQUE_FF_URL,{method:'POST',headers:{'apikey':ESTOQUE_FF_KEY,'Authorization':'Bearer '+tk,'Content-Type':'application/json'},body:'{}'});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    lista=await r.json();
+    for(var iu=0;iu<ufsPed.length;iu++){
+      var uf=ufsPed[iu];
+      var r=await fetch(ESTOQUE_FF_URL.replace('estoque_ff','estoque_ff_uf'),{method:'POST',headers:{'apikey':ESTOQUE_FF_KEY,'Authorization':'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({p_uf:uf})});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var lu=await r.json(); estUF[uf]={}; lu.forEach(function(p){estUF[uf][p.ean]=p;}); if(!lista.length)lista=lu;
+    }
   }catch(e){
     if(box)box.innerHTML='<span style="color:var(--danger);font-weight:700;">Não foi possível consultar o estoque da F&amp;F.</span> Verifique a internet e clique em “Verificar estoque F&amp;F” de novo.';
     return;
   }
-  var est={};lista.forEach(function(p){est[p.ean]=p;});
+  var multi=ufsPed.length>1||ufsPed[0]!=='SP';
   var pos=lista.length?(lista[0].posicao||(lista[0].lido_em?'leitura '+new Date(lista[0].lido_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')):'';
   var _atraso=window.ffEstoqueAtrasado?window.ffEstoqueAtrasado():false;
-  var eans={};ROWS.forEach(function(row){if(!isExcluded(row)){eans[row.ean]=eans[row.ean]||{qtd:0,produto:row._produto||row.desc||row.ean};eans[row.ean].qtd+=row.qtd;}});
+  var eans={};ROWS.forEach(function(row){if(!isExcluded(row)){var uf=ufDaFF(row._cnpjDist),k=uf+'|'+row.ean;eans[k]=eans[k]||{ean:row.ean,uf:uf,qtd:0,produto:row._produto||row.desc||row.ean};eans[k].qtd+=row.qtd;}});
   var zerados=[],parciais=[];
-  Object.keys(eans).forEach(function(ean){
-    var p=est[ean];if(!p)return; // fora do portfólio da F&F: não mexe
-    if(!p.estoque)zerados.push({ean:ean,produto:p.nome||eans[ean].produto});
-    else if(eans[ean].qtd>p.estoque)parciais.push({ean:ean,produto:p.nome||eans[ean].produto,pedido:eans[ean].qtd,estoque:p.estoque});
+  Object.keys(eans).forEach(function(k){
+    var e=eans[k],p=(estUF[e.uf]||{})[e.ean];if(!p)return; // fora do portfólio da F&F: não mexe
+    var rot=multi?' ('+e.uf+')':'';
+    if(!p.estoque)zerados.push({ean:e.ean,uf:e.uf,produto:(p.nome||e.produto)+rot});
+    else if(e.qtd>p.estoque)parciais.push({ean:e.ean,produto:(p.nome||e.produto)+rot,pedido:e.qtd,estoque:p.estoque});
   });
-  zerados.forEach(function(z){if(!EXCLUSOES.some(function(e){return e.ean===z.ean;}))EXCLUSOES.push({ean:z.ean,produto:z.produto,motivo:'Sem estoque F&F'});});
+  zerados.forEach(function(z){var u=multi?z.uf:undefined;if(!EXCLUSOES.some(function(e){return e.ean===z.ean&&(e.uf||undefined)===u;}))EXCLUSOES.push({ean:z.ean,produto:z.produto,motivo:'Sem estoque F&F'+(u?' '+u:''),uf:u});});
   if(zerados.length){renderExclTags();resolveRows();}
   var html='<b><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Estoque F&amp;F</b> <span style="color:var(--text3);">(posição '+(pos||'—')+')</span>'+(_atraso?' <span style="color:#9a5b00;font-weight:700;">· estoque com 1h de atraso: entre com seu login na aba Estoque F&amp;F para ver na hora</span>':'')+'<br>';
   html+=zerados.length?'<span style="color:var(--danger);font-weight:700;">'+zerados.length+' produto(s) sem estoque excluído(s) do pedido</span>: '+zerados.map(function(z){return z.produto;}).join(', ')+'. Eles estão no Rel. Faltas.':'<span style="color:var(--success,#1e7a46);font-weight:700;">Todos os produtos do pedido têm estoque.</span>';
@@ -7429,7 +7472,7 @@ document.addEventListener('keydown', function(e){
 //  Consulta sem login; pré-pedidos com o login do app (setor + senha).
 // ===================================================================
 (function(){
-  var FF = { produtos: [], pm: {}, pos: '', sb: null, user: null, rep: null, peds: [], sel: {}, letra: null, view: 'estoque', fItens: [], editId: null, forcar: false };
+  var FF = { uf: (window.FF_REGIAO||['SP'])[0], produtos: [], pm: {}, pos: '', sb: null, user: null, rep: null, peds: [], sel: {}, letra: null, view: 'estoque', fItens: [], editId: null, forcar: false };
   var FF_URL = 'https://hrqsohrhebynjsnmxjkb.supabase.co', FF_KEY = 'sb_publishable_e5wV4RzjmKp5la1xrc5dYw_RaEAKIG4';
   var PRAZOS = ["7 Dias","15 dias","21 Dias","28 Dias","30/60/90 Dias","35 Dias","42/56/70 Dias","45 Dias","45/60/75 Dias","56 Dias","63 Dias","ANTECIPADO","49 Dias","35/42/49/56 dias","35/42/63 Dias","42/49 Dias","28/35/42 Dias","14/21/28 dias","30/45/60/75/90 Dias"];
   var MIN = 250;
@@ -7652,7 +7695,7 @@ document.addEventListener('keydown', function(e){
     try {
       // Busca última leitura para mostrar timestamp da varredura
       var tk = await window.ffBearer();
-      var rLeit = await fetch(FF_URL + '/rest/v1/leituras?select=lido_em&uf=eq.SP&order=lido_em.desc&limit=1', { headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk } });
+      var rLeit = await fetch(FF_URL + '/rest/v1/leituras?select=lido_em&uf=eq.' + FF.uf + '&order=lido_em.desc&limit=1', { headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk } });
       if (rLeit.ok) {
         var leit = await rLeit.json();
         if (leit && leit[0] && leit[0].lido_em) {
@@ -7666,7 +7709,7 @@ document.addEventListener('keydown', function(e){
           FF_ultimaVarredura = novaVarredura;
         }
       }
-      var r = await fetch(FF_URL + '/rest/v1/rpc/estoque_ff', { method: 'POST', headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: '{}' });
+      var r = await fetch(FF_URL + '/rest/v1/rpc/estoque_ff_uf', { method: 'POST', headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_uf: FF.uf }) });
       if (!r.ok) throw new Error(r.status);
       var l = await r.json();
       FF.produtos = l.map(function(p){ return { ean: p.ean, nome: p.nome, estoque: +p.estoque || 0, pf: p.pf != null ? +p.pf : null, desc_max: null }; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); });
@@ -7748,6 +7791,18 @@ document.addEventListener('keydown', function(e){
 
   /* ---------- pré-pedidos (login do app) ---------- */
   // Token do login do app: setores prioritários veem o estoque na hora; sem login, o estoque tem 1 hora de atraso
+  // Troca de F&F na aba Estoque (setores com BA e SE)
+  function ffUfUI(){
+    var sel = $('ff-uf'); if (!sel) return;
+    var ufs = window.FF_REGIAO || ['SP'];
+    sel.innerHTML = ufs.map(function(u){ return '<option value="' + u + '"' + (u === FF.uf ? ' selected' : '') + '>' + ({ SP: 'F&F Taboão', BA: 'F&F Bahia', SE: 'F&F Sergipe' }[u] || u) + '</option>'; }).join('');
+    sel.hidden = ufs.length < 2;
+    var t = $('ff-uf-nome'); if (t) t.textContent = ufs.length < 2 && FF.uf !== 'SP' ? '· ' + ({ BA: 'Bahia', SE: 'Sergipe' }[FF.uf] || FF.uf) : '';
+  }
+  window.ffClientesUF = async function(cnpjs){
+    if (!FF.rep) return [];
+    try { var r = await FF.sb.rpc('clientes_uf', { cnpjs: cnpjs }); return r.data || []; } catch(e) { return []; }
+  };
   window.ffBearer = async function(){
     try {
       if (!localStorage.getItem('ff-estoque-auth')) return FF_KEY;
@@ -7780,6 +7835,17 @@ document.addEventListener('keydown', function(e){
     if (!r.data) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Este setor não está cadastrado no app.'; return; }
     if (r.data.trocar_senha) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Primeiro acesso: crie sua senha no app Estoque FFSP (estoque-ffsp.github.io) e depois entre aqui.'; return; }
     FF.user = user; FF.rep = r.data; ffAuthUI();
+    // Região do setor: BA/SE abrem com a F&F de lá e cada cliente vai para a F&F do seu estado
+    var ufs = r.data.ufs && r.data.ufs.length ? r.data.ufs : ['SP'];
+    var mudouRegiao = JSON.stringify(ufs) !== JSON.stringify(window.FF_REGIAO);
+    window.FF_REGIAO = ufs; try { localStorage.setItem('ff_regiao', JSON.stringify(ufs)); } catch(e) {}
+    if (ufs.indexOf('SP') < 0) {
+      var cd = document.getElementById('cfg-cnpj-dist');
+      if (cd && (!cd.value || cd.value.replace(/\D/g,'') === FF_POR_UF.SP)) { cd.value = FF_POR_UF[ufs[0]]; CONFIG.cnpjDist = cd.value; cd.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    if (ufs.indexOf(FF.uf) < 0) { FF.uf = ufs[0]; FF_estoqueAnterior = {}; }
+    ffUfUI();
+    if (mudouRegiao && ROWS.length) resolveRows();
     $('ff-login').hidden = true; $('ff-ped-area').hidden = false;
     $('ff-quem').textContent = 'Setor ' + FF.rep.setor;
     var p = await FF.sb.rpc('produtos_app', { p_uf: (FF.rep.ufs && FF.rep.ufs[0]) || 'SP' });
@@ -7788,7 +7854,7 @@ document.addEventListener('keydown', function(e){
     FF_forcarRecarga = true; carregarEstoque(); // recarrega com a regra do setor que entrou
   }
   async function carregarPeds(){
-    var r = await FF.sb.from('prepedidos').select('*').order('criado_em', { ascending: false });
+    var r = await FF.sb.from('prepedidos').select('*').eq('uf', FF.uf).order('criado_em', { ascending: false });
     FF.peds = r.data || []; renderPeds();
   }
   var tot = function(po){ return (po.itens || []).reduce(function(s, it){ var p = FF.pm[it.ean]; return s + (p && p.pf ? p.pf : 0) * (1 - (+it.desc || 0) / 100) * (+it.qtde || 0); }, 0); };
@@ -7864,7 +7930,7 @@ document.addEventListener('keydown', function(e){
     if (probs.length) { err.hidden = false; err.innerHTML = probs.map(esc).join('<br>'); return; }
     if (total() < MIN && !FF.forcar) { err.hidden = false; err.innerHTML = 'O pedido está abaixo de R$ 250,00. Complete com outro item ou <button class="btn btn-ghost btn-sm" type="button" id="ff-forcar">salve assim mesmo</button>.'; $('ff-forcar').onclick = function(){ FF.forcar = true; $('ff-form').requestSubmit(); }; return; }
     FF.forcar = false;
-    var body = { cnpj: cnpj.padStart(14, '0'), cliente: $('ff-f-nome').value.trim() || null, cond: cond, prazo: prazo, os: dig($('ff-f-os').value) || null, itens: FF.fItens.map(function(i){ return { ean: i.ean, nome: i.nome, qtde: +i.qtde, desc: +i.desc }; }) };
+    var body = { uf: FF.uf, cnpj: cnpj.padStart(14, '0'), cliente: $('ff-f-nome').value.trim() || null, cond: cond, prazo: prazo, os: dig($('ff-f-os').value) || null, itens: FF.fItens.map(function(i){ return { ean: i.ean, nome: i.nome, qtde: +i.qtde, desc: +i.desc }; }) };
     var r = FF.editId ? await FF.sb.from('prepedidos').update(body).eq('id', FF.editId) : await FF.sb.from('prepedidos').insert(body);
     if (r.error) { err.hidden = false; err.textContent = 'Não foi possível salvar agora. Tente de novo.'; return; }
     toast(FF.editId ? 'Pré-pedido atualizado.' : 'Pré-pedido salvo.');
@@ -7892,7 +7958,7 @@ document.addEventListener('keydown', function(e){
       if (r.error) { er.hidden = false; er.textContent = 'Setor ou senha incorretos.'; return; }
       $('ff-l-senha').value = ''; await entrou(r.data.user);
     };
-    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); FF.rep = null; FF.peds = []; $('ff-ped-area').hidden = true; $('ff-login').hidden = false; $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
+    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); window.FF_REGIAO = ['SP']; try { localStorage.removeItem('ff_regiao'); } catch(e) {} FF.uf = 'SP'; FF_estoqueAnterior = {}; ffUfUI(); if (ROWS.length) resolveRows(); FF_forcarRecarga = true; carregarEstoque(); FF.rep = null; FF.peds = []; $('ff-ped-area').hidden = true; $('ff-login').hidden = false; $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
     $('ff-novo').onclick = function(){ abrirForm(null); };
     $('ff-f-cancelar').onclick = function(){ $('ff-form').hidden = true; };
     $('ff-levar').onclick = levar;
@@ -7912,6 +7978,8 @@ document.addEventListener('keydown', function(e){
     ffPedirPermissaoNotif();
     $('ff-auth').onclick = function(){ mostrar('pedidos'); var f = $('ff-l-setor'); if (f && !$('ff-login').hidden) f.focus(); $('panel5').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     ffAuthUI();
+    ffUfUI();
+    $('ff-uf').onchange = function(){ FF.uf = this.value; FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
     carregarEstoque();
     // Login salvo neste computador: reconhece o setor ao abrir o HTML
     if (localStorage.getItem('ff-estoque-auth')) {
