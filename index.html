@@ -2323,6 +2323,14 @@ let tabelaMap = {};
 let currentTab = 'geral';
 
 let CONFIG = {setor:'',cnpjDist:'10854165000850',cliente:'',tabelaBase:'geral',idGeral:'280220260039',idOferta:'',idOferta2:'',idNegociado:'',prazo:''};
+// ===== Preço Fábrica por F&F (SP 18%, BA 20,5%, SE 19%) =====
+// O PF de BA e SE vem do app Estoque FFSP (lido do Sales Farma toda madrugada). SP usa o PF18 da tabela.
+var FF_UF={'10854165000850':'SP','10854165000265':'BA','10854165000699':'SE'};
+window.PF_FF=window.PF_FF||{};
+function ufDaFF(cnpj){return FF_UF[String(cnpj||'').replace(/\D/g,'')]||'SP';}
+function cnpjFFConfig(){var el=document.getElementById('cfg-cnpj-dist');return (el&&el.value)||CONFIG.cnpjDist;}
+function aliqFF(cnpj){var u=ufDaFF(cnpj||cnpjFFConfig());return u==='BA'?'20,5%':(u==='SE'?'19%':'18%');}
+function pfFF(ean,pfSP,cnpjDist){var u=ufDaFF(cnpjDist||cnpjFFConfig());var p=window.PF_FF[ean];if(u!=='SP'&&p&&p[u])return +p[u];return parseFloat(pfSP)||0;}
 function salvarSetorLS(val){
   var v=(val||'').trim();
   if(!v) return;
@@ -2496,7 +2504,7 @@ function rebuildTabelaMap(){
 }
 
 function precoComDesc(r){
-  const pf = parseFloat(r.PF18)||0;
+  const pf = pfFF(r.EAN,r.PF18);
   const d = (r.DESC||0)/100;
   return pf*(1-d);
 }
@@ -2554,7 +2562,7 @@ function renderOfertaTabela(){
   tbody.innerHTML = emOferta.map(function(ean, i){
     var base = tabelaState8.find(function(x){return x.EAN===ean;});
     if(!base) return '';
-    var pf = parseFloat(base.PF18)||0;
+    var pf = pfFF(base.EAN,base.PF18);
     var desc = base.DESC||0;
     var pc = pf*(1-(desc/100));
     return '<tr>'
@@ -2589,7 +2597,7 @@ function setOfertaDescUnico(ean, val){
   if(os) os.DESC = val;
   rebuildTabelaMap(); salvarTabelaLocal(); if(ROWS.length) resolveRows();
   // Atualizar só a célula de preço sem re-renderizar o DOM inteiro
-  var pf = t8 ? parseFloat(t8.PF18)||0 : 0;
+  var pf = t8 ? pfFF(t8.EAN,t8.PF18) : 0;
   var pc = pf * (1 - (val/100));
   var cell = document.getElementById('opc-'+ean);
   if(cell) cell.textContent = 'R$ ' + fmtMoney(pc);
@@ -2597,7 +2605,7 @@ function setOfertaDescUnico(ean, val){
 
 function updateOfertaPriceOnly(ean, val){
   var t8 = tabelaState8.find(function(r){return r.EAN===ean;});
-  var pf = t8 ? parseFloat(t8.PF18)||0 : 0;
+  var pf = t8 ? pfFF(t8.EAN,t8.PF18) : 0;
   var pc = pf * (1 - (val/100));
   var cell = document.getElementById('opc-'+ean);
   if(cell) cell.textContent = 'R$ ' + fmtMoney(pc);
@@ -2814,7 +2822,7 @@ function renderOfertaGenTabela(tipo){
   tbody.innerHTML = emLista.map(function(ean, i){
     var base = tabelaState8.find(function(x){return x.EAN===ean;});
     if(!base) return '';
-    var pf = parseFloat(base.PF18)||0;
+    var pf = pfFF(base.EAN,base.PF18);
     var desc = base.DESC||0;
     var pc = pf*(1-(desc/100));
     return '<tr>'
@@ -2845,7 +2853,7 @@ function setDescGen(tipo, ean, val){
   var st = _getGenState(tipo).find(function(o){return o.EAN===ean;});
   if(st) st.DESC = val;
   rebuildTabelaMap(); salvarTabelaLocal(); if(ROWS.length) resolveRows();
-  var pf = t8 ? parseFloat(t8.PF18)||0 : 0;
+  var pf = t8 ? pfFF(t8.EAN,t8.PF18) : 0;
   var el = document.getElementById('gpc-'+tipo+'-'+ean);
   if(el) el.textContent = 'R$ '+fmtMoney(pf*(1-(val/100)));
 }
@@ -2996,7 +3004,7 @@ function filtrarOfertaGenModal(q){
       +'<span style="font-family:var(--mono);font-size:10px;color:var(--text3);min-width:100px;">'+r.EAN+'</span>'
       +'<span style="font-size:12px;flex:1;color:'+(jaEm?'var(--text3)':'var(--text)')+';'+(jaEm?'text-decoration:line-through;':'')+'">'
         +r.PRODUTO+'</span>'
-      +(jaEm?'<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;white-space:nowrap;background:#f0fdf4;color:#2d7a4f;">Na lista</span>':'<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">R$ '+fmtMoney(parseFloat(r.PF18)||0)+'</span>')
+      +(jaEm?'<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;white-space:nowrap;background:#f0fdf4;color:#2d7a4f;">Na lista</span>':'<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">R$ '+fmtMoney(pfFF(r.EAN,r.PF18))+'</span>')
       +'</div>';
   }).join('');
 }
@@ -3080,7 +3088,7 @@ function filtrarOfertaModal(q){
       +'</span>'
       +(jaEm
         ? '<span style="font-size:10px;font-weight:700;color:#6c3483;background:#f3e8ff;padding:2px 8px;border-radius:3px;white-space:nowrap;">Em oferta</span>'
-        : '<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">R$ '+fmtMoney(parseFloat(r.PF18)||0)+'</span>')
+        : '<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">R$ '+fmtMoney(pfFF(r.EAN,r.PF18))+'</span>')
       +'</div>';
   }).join('');
 }
@@ -3161,12 +3169,12 @@ function renderTabela(filter=''){
   if(countEl)countEl.textContent=filtered.length+' / '+state.length+' produtos';
   tbody.innerHTML=filtered.map(r=>{
     const gi=state.indexOf(r);
-    const pc=(parseFloat(r.PF18)||0)*(1-(r.DESC/100));
+    const pc=(pfFF(r.EAN,r.PF18))*(1-(r.DESC/100));
     return `<tr>
       <td style="color:var(--text3);font-family:var(--mono);font-size:10px;text-align:right;">${gi+1}</td>
       <td class="ean-cell">${r.EAN}</td>
       <td style="font-size:12px;text-align:left;">${r.PRODUTO}${celulaEstoqueFF(r.EAN)}</td>
-      <td style="font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;">R$ ${fmtMoney(parseFloat(r.PF18||0))}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;">R$ ${fmtMoney(pfFF(r.EAN,r.PF18))}</td>
       <td style="font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;">${(r.PMC===undefined||r.PMC===''||r.PMC==='LIBERADO'||isNaN(parseFloat(r.PMC)))?'LIBERADO':'R$ '+fmtMoney(parseFloat(r.PMC))}</td>
       <td><div class="desc-wrap"><button class="desc-btn" tabindex="-1" onclick="stepDesc(${gi},-1)">−</button><input class="desc-field" type="number" min="0" max="100" value="${r.DESC}" onchange="updateTabela(${gi},'DESC',parseInt(this.value)||0,currentTab);updatePriceCell(${gi})" onkeydown="handleDescKey(event,${gi})" /><button class="desc-btn" tabindex="-1" onclick="stepDesc(${gi},1)">+</button></div></td>
       <td class="price-cell" id="pc-${gi}">R$ ${fmtMoney(pc)}</td>
@@ -3193,7 +3201,7 @@ function updatePriceCell(gi){
   const state = tabelaState8;
   const r=state[gi]; if(!r)return;
   const el=document.getElementById('pc-'+gi);
-  if(el)el.textContent='R$ '+fmtMoney((parseFloat(r.PF18)||0)*(1-(r.DESC/100)));
+  if(el)el.textContent='R$ '+fmtMoney((pfFF(r.EAN,r.PF18))*(1-(r.DESC/100)));
 }
 function stepDesc(gi, delta){
   const state = tabelaState8;
@@ -3498,7 +3506,7 @@ function resolveRows(){
   ROWS.forEach(r=>{
     const exc=getExcecao(r.cnpj);const tb=tabelaMap[r.ean];
     r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):CONFIG.cnpjDist;
-    if(tb){r._produto=tb.PRODUTO;r._desconto=tb.DESC;r._condicao=tb.CONDICAO;r._idCondicao=getIdCondicao(tb.CONDICAO,exc);r._pf18=parseFloat(tb.PF18)||0;r._flag=false;}
+    if(tb){r._produto=tb.PRODUTO;r._desconto=tb.DESC;r._condicao=tb.CONDICAO;r._idCondicao=getIdCondicao(tb.CONDICAO,exc);r._pf18=pfFF(r.ean,tb.PF18,r._cnpjDist);r._flag=false;}
     else{var _d=(r.desc||'').trim().replace(/\s{2,}.*/,'').replace(/\s+\d{13}.*/,'').trim();r._produto=_d||r.ean;r._desconto=0;r._condicao='GERAL';r._idCondicao=getIdCondicao('GERAL',exc);r._pf18=0;r._flag=true;if(!REPORT.notFound.some(function(x){return x.ean===r.ean;}))REPORT.notFound.push({ean:r.ean,produto:r._produto});}
   });
   renderReport();renderReview();renderExport();
@@ -6737,9 +6745,9 @@ function exportarTabelaCliente(){
 
   const wb = XLSX.utils.book_new();
 
-  const header = ['EAN','PRODUTO','PF 18%','PMC 18%','DESC %','PREÇO FINAL'];
+  const header = ['EAN','PRODUTO','PF '+aliqFF(),'PMC '+aliqFF(),'DESC %','PREÇO FINAL'];
   const wsData = [['TABELA DE PREÇOS'],[],header].concat(state.map(function(r){
-    var pf  = parseFloat(r.PF18)||0;
+    var pf  = pfFF(r.EAN,r.PF18);
     var pmc = (r.PMC!==undefined&&r.PMC!=='')?r.PMC:'LIBERADO';
     var desc= r.DESC/100;
     var pc  = pf*(1-r.DESC/100);
@@ -6815,7 +6823,7 @@ function exportarTabelaOferta(){
     var r8  = tabelaState8.find(function(x){return x.EAN===ean;});
     var base = r8;
     if(!base) return null;
-    var pf  = parseFloat(base.PF18)||0;
+    var pf  = pfFF(base.EAN,base.PF18);
     var pmc = (base.PMC!==undefined&&base.PMC!==''&&base.PMC!=='LIBERADO')
                ? parseFloat(base.PMC)||0
                : 'LIBERADO';
@@ -7074,6 +7082,12 @@ function atualizarPmc(ean,valor,el){
     if(mudou){rebuildTabelaMap();salvarTabelaLocal();if(ROWS.length)resolveRows();showToast('PMC atualizado');}
   });
 }
+// Trocou o CNPJ F&F na Config: recalcula os preços com o PF daquela F&F
+document.addEventListener('input',function(e){
+  if(!e.target||e.target.id!=='cfg-cnpj-dist')return;
+  if(!/^\d{14}$/.test(String(e.target.value).replace(/\D/g,'')))return;
+  try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');if(ROWS.length)resolveRows();}catch(x){}
+});
 // ===== Catálogo sincronizado com o Sales Farma (via app Estoque FFSP) =====
 // Ao abrir, atualiza o preço fábrica dos produtos e inclui os que estão no Sales e ainda não estão na tabela.
 async function sincronizarCatalogoFF(){
@@ -7090,6 +7104,11 @@ async function sincronizarCatalogoFF(){
       if(row){ if(pfv&&Math.abs((parseFloat(row.PF18)||0)-pfv)>0.009){row.PF18=pfv;precos++;} }
       else if(pfv){ inserirProdutoOrdenado(tabelaState8,{EAN:p.ean,PRODUTO:p.nome,PF18:pfv,DESC:8,CONDICAO:'GERAL',PMC:'LIBERADO'}); novos++; }
     });
+    // PF da F&F Bahia e Sergipe
+    try{
+      var rp=await fetch(ESTOQUE_FF_URL.replace('estoque_ff','precos_ff'),{method:'POST',headers:{'apikey':ESTOQUE_FF_KEY,'Authorization':'Bearer '+ESTOQUE_FF_KEY,'Content-Type':'application/json'},body:'{}'});
+      if(rp.ok){var lp=await rp.json();if(Array.isArray(lp)){var pff={};lp.forEach(function(x){pff[x.ean]={SP:x.pf_sp!=null?+x.pf_sp:null,BA:x.pf_ba!=null?+x.pf_ba:null,SE:x.pf_se!=null?+x.pf_se:null};});window.PF_FF=pff;precos++;}}
+    }catch(e){console.warn('precos_ff:',e);}
     if(novos||precos){ rebuildTabelaMap(); if(ROWS.length)resolveRows(); }
     var f=document.getElementById('tabela-search-input'); renderTabela(f?f.value:'');
   }catch(e){ console.warn('sincronizarCatalogoFF:',e); }
