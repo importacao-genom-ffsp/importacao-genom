@@ -5568,6 +5568,50 @@ function detectarFormatoPlanilha(rows){
     if(uqItems.length) return{items:uqItems,formato:'União Química'};
   }
 
+  // ── Formato A7 Pharma multi-loja (Koga): "Un. Neg. | Cód. de Barras | Descrição | Qtd."
+  // O CNPJ de cada loja vem do mapa fixo KOGA_LOJA_CNPJ
+  var KOGA_LOJA_CNPJ = {
+    '01':'07102503000117','1':'07102503000117',
+    '02':'40343177000105','2':'40343177000105',
+    '03':'44607478000150','3':'44607478000150'
+  };
+  var isKogaMultiLoja = rows.some(function(row){
+    return row.some(function(c){ return String(c||'').trim()==='Un. Neg.'; });
+  }) && rows.some(function(row){
+    return row.some(function(c){ return /C[oó]d\.?\s*de\s*Barras/i.test(String(c||'')); });
+  });
+  if(isKogaMultiLoja){
+    var kgHdrIdx=-1, kgCol={loja:0, ean:1, desc:2, qtd:3};
+    for(var ki=0; ki<Math.min(10,rows.length); ki++){
+      var kh=rows[ki].map(function(c){ return String(c||'').trim(); });
+      if(kh.some(function(c){return c==='Un. Neg.';})){
+        kgHdrIdx=ki;
+        kgCol.loja=kh.findIndex(function(c){return c==='Un. Neg.';});
+        kgCol.ean=kh.findIndex(function(c){return /C[oó]d\.?\s*de\s*Barras/i.test(c)||c==='EAN';});
+        kgCol.qtd=kh.findIndex(function(c){return /^Qtd\.?$/i.test(c)||/^Qtde\.?$/i.test(c)||/^Quantidade/i.test(c);});
+        kgCol.desc=kh.findIndex(function(c){return /descri/i.test(c)||c==='Produto'||c==='Embalagem';});
+        // fallback: desc é a coluna entre ean e qtd
+        if(kgCol.desc<0 && kgCol.ean>=0 && kgCol.qtd>kgCol.ean+1) kgCol.desc=kgCol.ean+1;
+        break;
+      }
+    }
+    if(kgHdrIdx>=0){
+      var kgItems=[];
+      for(var kr=kgHdrIdx+1; kr<rows.length; kr++){
+        var row=rows[kr];
+        var ean=String(row[kgCol.ean]||'').replace(/\D/g,'');
+        if(ean.length<12||ean.length>14) continue;
+        var qtd=parseInt(String(row[kgCol.qtd]||''))||0;
+        if(qtd<=0) continue;
+        var loja=String(row[kgCol.loja]||'').trim().replace(/^0+/,''); // "01"→"1"
+        var lojaKey=loja.length===1?'0'+loja:loja; // normaliza para "01","02","03"
+        var cnpj=KOGA_LOJA_CNPJ[lojaKey]||KOGA_LOJA_CNPJ[loja]||'';
+        var desc=String(row[kgCol.desc]||'').trim();
+        kgItems.push({cnpj:cnpj, ean:ean, desc:desc, qtd:String(qtd), os:''});
+      }
+      if(kgItems.length) return{items:kgItems, formato:'A7 Multi-Loja (Koga)'};
+    }
+  }
   // ── Formato simples sem CNPJ: "Código de barras | Produto | Pedido" ──────
   // A coluna "Pedido" é a QUANTIDADE (não o nº do pedido). Sem CNPJ e sem Nº OS
   // na planilha → o CNPJ é pedido no modal, como nos demais formatos sem CNPJ.
