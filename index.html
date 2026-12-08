@@ -7652,7 +7652,7 @@ document.addEventListener('keydown', function(e){
     try {
       // Busca última leitura para mostrar timestamp da varredura
       var tk = await window.ffBearer();
-      var rLeit = await fetch(FF_URL + '/rest/v1/leituras?select=lido_em&order=lido_em.desc&limit=1', { headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk } });
+      var rLeit = await fetch(FF_URL + '/rest/v1/leituras?select=lido_em&uf=eq.SP&order=lido_em.desc&limit=1', { headers: { apikey: FF_KEY, Authorization: 'Bearer ' + tk } });
       if (rLeit.ok) {
         var leit = await rLeit.json();
         if (leit && leit[0] && leit[0].lido_em) {
@@ -7782,7 +7782,7 @@ document.addEventListener('keydown', function(e){
     FF.user = user; FF.rep = r.data; ffAuthUI();
     $('ff-login').hidden = true; $('ff-ped-area').hidden = false;
     $('ff-quem').textContent = 'Setor ' + FF.rep.setor;
-    var p = await FF.sb.rpc('produtos_app');
+    var p = await FF.sb.rpc('produtos_app', { p_uf: (FF.rep.ufs && FF.rep.ufs[0]) || 'SP' });
     (p.data || []).forEach(function(x){ if (FF.pm[x.ean]) FF.pm[x.ean].desc_max = x.desc_max; });
     await carregarPeds();
     FF_forcarRecarga = true; carregarEstoque(); // recarrega com a regra do setor que entrou
