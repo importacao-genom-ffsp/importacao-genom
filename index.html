@@ -1540,6 +1540,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
           <input type="file" id="tabela-xlsx-input" accept=".xlsx,.xls" style="display:none" onchange="importarTabelaXLSX(this.files[0])" />
           <button class="btn btn-ghost btn-sm" onclick="refreshOfertaNasTabelas()" title="Reaplicar condição OFERTA em todas as tabelas" style="color:#b07d00;border-color:#b07d00;"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 8a5.5 5.5 0 1011 0 5.5 5.5 0 00-9.4-3.9"/><polyline points="2,2 2.5,5 5.5,4.5"/></svg></span>Atualizar Ofertas</button>
           <button class="btn btn-ghost btn-sm" onclick="exportarTabelaCliente()" style="color:#2d7a4f;border-color:#2d7a4f;"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Exportar Tabela</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportarTabelaOferta('oferta')" title="Exportar os produtos em Oferta" style="color:#6d28d9;border-color:#6d28d9;"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Exportar Oferta</button>
           <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:0;position:relative;">
             <button id="tabela-ff-btn" class="btn btn-primary btn-sm" onclick="location.reload()" style="border-radius:999px;box-shadow:0 2px 6px rgba(74,111,165,.35);"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.5L14 4.5v7L8 14.5 2 11.5v-7L8 1.5z"/><line x1="2" y1="4.5" x2="8" y2="7.5"/><line x1="14" y1="4.5" x2="8" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="14.5"/></svg></span>Atualizar Estoque</button>
             <span id="tabela-ff-badge" style="font-size:9px;color:var(--text3);font-family:var(--mono);white-space:nowrap;position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;"></span>
@@ -1566,7 +1567,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
             <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Importar Oferta XLSX
           </button>
           <input type="file" id="oferta-xlsx-input" accept=".xlsx,.xls" style="display:none" onchange="importarOfertaXLSX(this.files[0])" />
-          <button onclick="exportarTabelaOferta()" class="btn btn-ghost btn-sm" style="color:#2d7a4f;border-color:#2d7a4f;display:inline-flex;align-items:center;gap:5px;">
+          <button onclick="exportarTabelaOferta('oferta')" class="btn btn-ghost btn-sm" style="color:#2d7a4f;border-color:#2d7a4f;display:inline-flex;align-items:center;gap:5px;">
             <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Exportar Tabela Oferta
           </button>
           <button onclick="limparTodasOfertas()" id="oferta-limpar-btn" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(176,58,46,.35);display:inline-flex;align-items:center;gap:5px;">
@@ -1608,6 +1609,9 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
             <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Importar Oferta 2 XLSX
           </button>
           <input type="file" id="oferta2-xlsx-input" accept=".xlsx,.xls" style="display:none" onchange="importarOfertaGenXLSX(this.files[0],'oferta2')" />
+          <button onclick="exportarTabelaOferta('oferta2')" class="btn btn-ghost btn-sm" style="color:#0891b2;border-color:#0891b2;display:inline-flex;align-items:center;gap:5px;">
+            <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Exportar Oferta 2
+          </button>
           <button onclick="limparOfertaGen('oferta2')" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(176,58,46,.35);display:inline-flex;align-items:center;gap:5px;">✕ Limpar Oferta 2</button>
           <span id="oferta2-count" style="font-size:11px;color:var(--text3);font-family:var(--mono);white-space:nowrap;margin-left:4px;"></span>
         </div>
@@ -1632,6 +1636,9 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
             <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Importar Proposta XLSX
           </button>
           <input type="file" id="proposta-xlsx-input" accept=".xlsx,.xls" style="display:none" onchange="importarOfertaGenXLSX(this.files[0],'proposta')" />
+          <button onclick="exportarTabelaOferta('proposta')" class="btn btn-ghost btn-sm" style="color:#b45309;border-color:#b45309;display:inline-flex;align-items:center;gap:5px;">
+            <span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg></span>Exportar Proposta
+          </button>
           <button onclick="limparOfertaGen('proposta')" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(176,58,46,.35);display:inline-flex;align-items:center;gap:5px;">✕ Limpar Proposta</button>
           <span id="proposta-count" style="font-size:11px;color:var(--text3);font-family:var(--mono);white-space:nowrap;margin-left:4px;"></span>
         </div>
@@ -6842,18 +6849,25 @@ const ADMIN_SENHA = '1106'; // ← trocar aqui
 let _adminDesbloqueado = false;
 
 // Ativar com duplo clique no título da seção Tabela
-function exportarTabelaOferta(){
+// Exporta os produtos de Oferta, Oferta 2 ou Proposta (mesmo layout)
+var EXPORT_OFERTA_CFG = {
+  oferta:   { cond:'OFERTA',   titulo:'TABELA DE PRODUTOS EM OFERTA',   aba:'Oferta',   arquivo:'tabela_oferta',   preco:'PREÇO OFERTA',   nome:'Oferta',   cor:'4A235A', claro:'F3E8FF', zebra:'FAF5FF', destaque:'6D28D9' },
+  oferta2:  { cond:'OFERTA2',  titulo:'TABELA DE PRODUTOS EM OFERTA 2', aba:'Oferta 2', arquivo:'tabela_oferta2',  preco:'PREÇO OFERTA 2', nome:'Oferta 2', cor:'0E7490', claro:'CFFAFE', zebra:'ECFEFF', destaque:'0891B2' },
+  proposta: { cond:'PROPOSTA', titulo:'TABELA DE PROPOSTA',             aba:'Proposta', arquivo:'tabela_proposta', preco:'PREÇO PROPOSTA', nome:'Proposta', cor:'92400E', claro:'FEF3C7', zebra:'FFFBEB', destaque:'B45309' }
+};
+function exportarTabelaOferta(tipo){
+  var cfg = EXPORT_OFERTA_CFG[tipo||'oferta'] || EXPORT_OFERTA_CFG.oferta;
   var eansSeen = {};
   var emOferta = [];
-  tabelaState8.forEach(function(r){ if(r.CONDICAO==='OFERTA' && !eansSeen[r.EAN]){ eansSeen[r.EAN]=true; emOferta.push(r.EAN); }});
+  tabelaState8.forEach(function(r){ if(r.CONDICAO===cfg.cond && !eansSeen[r.EAN]){ eansSeen[r.EAN]=true; emOferta.push(r.EAN); }});
 
   if(!emOferta.length){
-    showToast('Nenhum produto de oferta cadastrado.', 'warning');
+    showToast('Nenhum produto em '+cfg.nome+' cadastrado.', 'warning');
     return;
   }
 
   const wb = XLSX.utils.book_new();
-  const header = ['EAN','PRODUTO','PF 18%','PMC 18%','DESC %','PREÇO OFERTA'];
+  const header = ['EAN','PRODUTO','PF '+aliqFF(),'PMC '+aliqFF(),'DESC %',cfg.preco];
 
   const rows = emOferta.map(function(ean){
     var r8  = tabelaState8.find(function(x){return x.EAN===ean;});
@@ -6870,7 +6884,7 @@ function exportarTabelaOferta(){
     return [ean, base.PRODUTO||'', pf, pmc, desc/100, pc];
   }).filter(Boolean);
 
-  const wsData = [['TABELA DE PRODUTOS EM OFERTA'],[],header].concat(rows);
+  const wsData = [[cfg.titulo],[],header].concat(rows);
   var ws = XLSX.utils.aoa_to_sheet(wsData);
   ws['!cols'] = [{wch:18},{wch:52},{wch:12},{wch:12},{wch:10},{wch:14}];
   ws['!rows'] = [{hpt:28},{hpt:6},{hpt:22}];
@@ -6879,36 +6893,36 @@ function exportarTabelaOferta(){
   var nRows = rows.length;
 
   // Title cell
-  if(ws['A1']) ws['A1'].s = {font:{bold:true,sz:14,color:{rgb:'4A235A'}},fill:{fgColor:{rgb:'F3E8FF'}}};
+  if(ws['A1']) ws['A1'].s = {font:{bold:true,sz:14,color:{rgb:cfg.cor}},fill:{fgColor:{rgb:cfg.claro}}};
   ws['!merges'] = [{s:{r:0,c:0},e:{r:0,c:5}}];
 
   // Header row (row 3)
   COLS.forEach(function(c){
     var cell = ws[c+'3'];
-    if(cell) cell.s = {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'4A235A'}},alignment:{horizontal:'center'}};
+    if(cell) cell.s = {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:cfg.cor}},alignment:{horizontal:'center'}};
   });
 
   // Data rows
   for(var i=0;i<nRows;i++){
     var rowIdx = i+4;
-    var fill = i%2===0?'FFFFFF':'FAF5FF';
+    var fill = i%2===0?'FFFFFF':cfg.zebra;
     COLS.forEach(function(c){
       var cell = ws[c+rowIdx];
       if(!cell) return;
       if(c==='E' && typeof cell.v==='number') cell.z = '0%';
       if(c==='F') {
-        cell.s = {fill:{fgColor:{rgb:fill}},font:{color:{rgb:'6D28D9'},bold:true}};
+        cell.s = {fill:{fgColor:{rgb:fill}},font:{color:{rgb:cfg.destaque},bold:true}};
       } else {
         cell.s = {fill:{fgColor:{rgb:fill}}};
       }
     });
   }
 
-  XLSX.utils.book_append_sheet(wb, ws, 'Oferta');
+  XLSX.utils.book_append_sheet(wb, ws, cfg.aba);
   var today = new Date();
   var dateStr = today.getFullYear()+'-'+(String(today.getMonth()+1).padStart(2,'0'))+'-'+(String(today.getDate()).padStart(2,'0'));
-  XLSX.writeFile(wb, 'tabela_oferta_'+dateStr+'.xlsx');
-  showToast('Tabela de Oferta exportada — '+emOferta.length+' produto(s)!', 'success');
+  XLSX.writeFile(wb, cfg.arquivo+'_'+dateStr+'.xlsx');
+  showToast('Tabela de '+cfg.nome+' exportada — '+emOferta.length+' produto(s)!', 'success');
 }
 
 
