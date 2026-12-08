@@ -2348,8 +2348,7 @@ async function descobrirUFs(){
   _ufBuscando=true;falta.forEach(function(c){_ufTentados[c]=1;});
   var achou=0;
   try{
-    // 1º cadastro de clientes do Sales (gravado pela varredura); 2º consulta pública de CNPJ
-    if(window.ffClientesUF){var l=await window.ffClientesUF(falta);(l||[]).forEach(function(x){if(x&&x.uf){window.UF_CLIENTE[x.cnpj]=x.uf;achou++;}});}
+    // estado pela consulta pública de CNPJ (fica guardado só neste navegador)
     var resto=falta.filter(function(c){return !window.UF_CLIENTE[c];});
     for(var i=0;i<resto.length&&i<40;i++){
       try{var r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+resto[i]);if(r.ok){var j=await r.json();if(j&&j.uf){window.UF_CLIENTE[resto[i]]=String(j.uf).toUpperCase();achou++;}}}catch(e){}
@@ -7799,10 +7798,6 @@ document.addEventListener('keydown', function(e){
     sel.hidden = ufs.length < 2;
     var t = $('ff-uf-nome'); if (t) t.textContent = ufs.length < 2 && FF.uf !== 'SP' ? '· ' + ({ BA: 'Bahia', SE: 'Sergipe' }[FF.uf] || FF.uf) : '';
   }
-  window.ffClientesUF = async function(cnpjs){
-    if (!FF.rep) return [];
-    try { var r = await FF.sb.rpc('clientes_uf', { cnpjs: cnpjs }); return r.data || []; } catch(e) { return []; }
-  };
   window.ffBearer = async function(){
     try {
       if (!localStorage.getItem('ff-estoque-auth')) return FF_KEY;
