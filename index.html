@@ -1414,6 +1414,32 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 .ff-po-lines div{display:flex;justify-content:space-between;gap:8px}
 .ff-po-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--text3);font-size:11.5px;align-items:center}
 @media (max-width:700px){.ff-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ff-grid2{grid-template-columns:1fr}.ff-item{grid-template-columns:1fr 1fr}.ff-item>div:first-child{grid-column:1/-1}}
+/* F&F do pedido */
+.ffp-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm,8px);background:rgba(74,111,165,.06);}
+.ffp-bar label{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text2);}
+.ffp-bar select{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;}
+.ffp-cnpj{font-family:var(--mono);font-size:11px;color:var(--text3);}
+.ffp-dica{font-size:11px;color:var(--text3);margin-left:auto;}
+/* Login no menu lateral */
+.sb-login{margin:10px 10px 4px;}
+.sb-login-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#ffd666;color:#3a2a00;border:0;border-radius:8px;padding:10px 12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+.sb-login-btn:hover{filter:brightness(1.05);}
+.sb-login-info{background:rgba(255,255,255,.1);border-radius:8px;padding:9px 10px;color:#fff;}
+.sb-login-setor{font-size:12px;font-weight:800;}
+.sb-login-ff{font-size:11px;opacity:.75;margin-top:2px;}
+.sb-sair{margin-top:7px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:4px 10px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;}
+.ffl-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:10050;}
+.ffl-overlay[hidden]{display:none;}
+.ffl-card{width:min(420px,92vw);}
+.ffl-card .ff-box{margin:0;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+/* Arquivo não lido */
+.arq-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:10060;}
+.arq-overlay[hidden]{display:none;}
+.arq-card{width:min(460px,92vw);background:#fff;border-radius:12px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:13px;color:var(--text);}
+.arq-card h3{margin:0 0 8px;font-size:16px;}
+.arq-card ul{margin:8px 0 10px 18px;padding:0;font-family:var(--mono);font-size:12px;}
+.arq-card .arq-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
+.arq-link{display:inline-block;margin-top:8px;font-size:11px;color:var(--text3);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-family:inherit;}
 </style>
 </head>
 <body>
@@ -1482,9 +1508,51 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
         <span id="notif-badge" class="notif-badge" style="display:none;">0</span>
         <span class="notif-bell-label">Notificações</span>
       </button>
+      <div class="sb-login" id="sb-login">
+        <button type="button" class="sb-login-btn" id="sb-login-btn" onclick="ffAbrirLogin()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="16" height="16"><circle cx="8" cy="5.5" r="3"/><path d="M2.5 14c.8-2.7 3-4 5.5-4s4.7 1.3 5.5 4"/></svg>
+          <span>Entrar</span>
+        </button>
+        <div class="sb-login-info" id="sb-login-info" hidden>
+          <div class="sb-login-setor" id="sb-login-setor"></div>
+          <div class="sb-login-ff" id="sb-login-ff"></div>
+          <button type="button" class="sb-sair" id="ff-sair">Sair</button>
+        </div>
+      </div>
       <div class="sidebar-footer-info">GENOM © 2026</div>
     </div>
   </aside>
+
+  <!-- LOGIN (aberto pelo botão Entrar do menu) -->
+  <div id="ff-login-modal" class="ffl-overlay" hidden onclick="if(event.target===this)ffFecharLogin()">
+    <div class="ffl-card">
+      <form id="ff-login" class="ff-box" autocomplete="on">
+        <b>Entre com o login do app Estoque FFSP</b>
+        <p class="ff-muted">Use o mesmo setor e senha do app Estoque FFSP. O HTML lembra o login neste computador.</p>
+        <div class="ff-grid2">
+          <label>Setor<input id="ff-l-setor" inputmode="numeric" autocomplete="username" placeholder="Número do seu setor"></label>
+          <label>Senha<input id="ff-l-senha" type="password" autocomplete="current-password"></label>
+        </div>
+        <div class="ff-err" id="ff-l-err" hidden></div>
+        <div style="display:flex;gap:8px;"><button class="btn btn-sm ff-primary" type="submit">Entrar</button><button class="btn btn-ghost btn-sm" type="button" onclick="ffFecharLogin()">Cancelar</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ARQUIVO NÃO LIDO -->
+  <div id="arq-modal" class="arq-overlay" hidden onclick="if(event.target===this)fecharEnvioArquivos()">
+    <div class="arq-card">
+      <h3 id="arq-titulo">Não consegui ler este arquivo</h3>
+      <ul id="arq-lista"></ul>
+      <p id="arq-msg">Quer enviar o arquivo para o Gabriel? A leitura desse formato será ajustada e, depois de revisada, passa a funcionar no HTML para todos. O arquivo vai para uma pasta privada e é apagado em 30 dias.</p>
+      <div id="arq-status" style="font-size:12px;color:var(--danger);"></div>
+      <div class="arq-acoes">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="fecharEnvioArquivos()">Agora não</button>
+        <button type="button" class="btn btn-primary btn-sm" id="arq-enviar" onclick="enviarArquivosNaoLidos()">Enviar arquivo</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="arq-manual-input" accept=".pdf,.xlsx,.xls,.csv" multiple style="display:none" onchange="oferecerEnvioArquivos(this.files,'Lido com erro');this.value='';" />
 
   <!-- PAINEL DE NOTIFICAÇÕES -->
   <div id="notif-panel" class="notif-panel" style="display:none;">
@@ -1677,6 +1745,16 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 <div class="panel" id="panel1">
   <div class="sec-head"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="4" y1="4" x2="14" y2="4"/><line x1="4" y1="8" x2="14" y2="8"/><line x1="4" y1="12" x2="14" y2="12"/><circle cx="1.5" cy="4" r=".8" fill="currentColor" stroke="none"/><circle cx="1.5" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="1.5" cy="12" r=".8" fill="currentColor" stroke="none"/></svg></span>Pedido</div>
   <div class="sec-body">
+    <div class="ffp-bar">
+      <label for="ff-pedido-uf">F&amp;F deste pedido</label>
+      <select id="ff-pedido-uf" onchange="setFFPedido(this.value)">
+        <option value="SP">F&amp;F Taboão (SP)</option>
+        <option value="BA">F&amp;F Bahia</option>
+        <option value="SE">F&amp;F Sergipe</option>
+      </select>
+      <span id="ff-pedido-cnpj" class="ffp-cnpj"></span>
+      <span class="ffp-dica">Preço, desconto e estoque seguem a F&amp;F escolhida.</span>
+    </div>
     <div class="upload-zone-grid">
       <div id="pdf-zone" class="upload-zone upload-zone-pdf" ondragover="event.preventDefault();this.style.background='rgba(31,90,140,.12)'" ondragleave="this.style.background='rgba(31,90,140,.04)'" ondrop="event.preventDefault();this.style.background='rgba(31,90,140,.04)';handlePdfDrop(event)" onclick="document.getElementById('pdf-input').click()">
         <div style="margin-bottom:6px;opacity:.4;width:22px;height:22px;margin-left:auto;margin-right:auto;"><svg style="display:inline-block;vertical-align:-2px;width:22px;height:22px;" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 1h8l3 3v11H1V1h3"/><path d="M9 1v4h4"/><line x1="4" y1="8" x2="12" y2="8"/><line x1="4" y1="11" x2="9" y2="11"/></svg></div>
@@ -1691,6 +1769,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
         <input type="file" id="xlsx-input" accept=".xlsx,.xls,.csv" style="display:none" multiple onchange="lerXLSXMultiplos(this.files)" />
       </div>
     </div>
+    <button type="button" class="arq-link" onclick="document.getElementById('arq-manual-input').click()">Algum pedido foi lido errado? Enviar o arquivo para ajuste</button>
     <div id="pedido-resumo" style="display:none;align-items:center;gap:10px;margin-bottom:10px;padding:8px 14px;background:var(--surface2,#f4f6fb);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;"></div>
     <div style="text-align:center;color:var(--text3);font-size:11px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
       <div style="flex:1;height:1px;background:var(--border);"></div><span>ou preencha manualmente</span><div style="flex:1;height:1px;background:var(--border);"></div>
@@ -1910,7 +1989,6 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
     <span style="display:flex;align-items:center;gap:8px;">
       <span id="ff-uf-nome" style="font-size:11px;font-weight:700;color:#fff;"></span>
       <select id="ff-uf" hidden title="Escolha a F&amp;F" style="font-size:11px;font-weight:700;border-radius:4px;border:0;padding:3px 6px;font-family:var(--sans);cursor:pointer;"></select>
-      <button id="ff-auth" type="button" title="Entrar com o login do app Estoque FFSP" style="display:inline-flex;align-items:center;gap:4px;background:#ffd666;color:#3a2a00;border:0;border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">🔒 Estoque com 1h de atraso · Entrar</button>
       <span id="ff-ultima-varredura" style="font-size:11px;font-weight:400;color:rgba(255,255,255,.5);"></span>
       <button id="ff-btn-atualizar" onclick="sessionStorage.setItem('genom_reload_tab','5');location.reload()" title="Atualizar estoque agora" style="display:inline-flex;align-items:center;gap:4px;background:transparent;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 8a5.5 5.5 0 1011 0 5.5 5.5 0 00-9.4-3.9"/><polyline points="2,2 2.5,5 5.5,4.5"/></svg></span>Atualizar</button>
     </span>
@@ -1940,19 +2018,10 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
     </div>
 
     <div class="ff-view" id="ffv-pedidos" hidden>
-      <form id="ff-login" class="ff-box" hidden autocomplete="on">
-        <b>Entre com o login do app Estoque FFSP</b>
-        <p class="ff-muted">Use o mesmo setor e senha do app. Com o login, o estoque aparece na hora (setores prioritários); sem login, ele chega com 1 hora de atraso. O HTML lembra o login neste computador. Os pré-pedidos são os mesmos do app no celular.</p>
-        <div class="ff-grid2">
-          <label>Setor<input id="ff-l-setor" inputmode="numeric" autocomplete="username" placeholder="Número do seu setor"></label>
-          <label>Senha<input id="ff-l-senha" type="password" autocomplete="current-password"></label>
-        </div>
-        <div class="ff-err" id="ff-l-err" hidden></div>
-        <div><button class="btn btn-sm ff-primary" type="submit">Entrar</button></div>
-      </form>
+      <div id="ff-ped-hint" class="ff-box" hidden><b>Entre com o seu setor</b><p class="ff-muted">Use o botão <b>Entrar</b> no fim do menu à esquerda. Depois de entrar, seus pré-pedidos aparecem aqui.</p><div><button class="btn btn-sm ff-primary" type="button" onclick="ffAbrirLogin()">Entrar</button></div></div>
 
       <div id="ff-ped-area" hidden>
-        <div class="ff-bar"><span id="ff-quem"></span><span class="ff-actions"><button class="btn btn-ghost btn-sm" type="button" id="ff-novo">+ Novo pré-pedido</button><button class="btn btn-sm ff-primary" type="button" id="ff-levar" disabled>Levar para a importação</button><button class="btn btn-ghost btn-sm" type="button" id="ff-sair">Sair</button></span></div>
+        <div class="ff-bar"><span id="ff-quem"></span><span class="ff-actions"><button class="btn btn-ghost btn-sm" type="button" id="ff-novo">+ Novo pré-pedido</button><button class="btn btn-sm ff-primary" type="button" id="ff-levar" disabled>Levar para a importação</button></span></div>
         <div class="ff-muted" style="margin-bottom:8px;">Marque os pré-pedidos prontos e clique em <b>Levar para a importação</b>: os itens entram no pedido com os descontos da sua tabela, e você segue para Config, Revisar e Exportar.</div>
         <div id="ff-peds"></div>
 
@@ -2342,35 +2411,48 @@ function aliqFF(cnpj){var u=ufDaFF(cnpj||cnpjFFConfig());return u==='BA'?'20,5%'
 // ===== Região do setor logado (BA/SE) e F&F pelo estado do cliente =====
 var FF_POR_UF={SP:'10854165000850',BA:'10854165000265',SE:'10854165000699'};
 window.FF_REGIAO=(function(){try{var v=JSON.parse(localStorage.getItem('ff_regiao')||'null');return Array.isArray(v)&&v.length?v:['SP'];}catch(e){return ['SP'];}})();
-window.UF_CLIENTE=(function(){try{return JSON.parse(localStorage.getItem('ff_uf_cliente')||'{}')||{};}catch(e){return {};}})();
-function regiaoAuto(){return window.FF_REGIAO.some(function(u){return u!=='SP';});}
-function cnpj14(c){return String(c||'').replace(/\D/g,'').padStart(14,'0');}
-// F&F do cliente pelo estado dele (só para setores de BA/SE); null = usa a da Config
-function ffDoCliente(cnpj){if(!regiaoAuto())return null;var u=window.UF_CLIENTE[cnpj14(cnpj)];return (u&&window.FF_REGIAO.indexOf(u)>=0)?FF_POR_UF[u]:null;}
-var _ufTentados={},_ufBuscando=false;
-async function descobrirUFs(){
-  if(!regiaoAuto()||_ufBuscando||!ROWS.length)return;
-  var falta=[...new Set(ROWS.map(function(r){return cnpj14(r.cnpj);}))].filter(function(c){return !window.UF_CLIENTE[c]&&!_ufTentados[c];});
-  if(!falta.length)return;
-  _ufBuscando=true;falta.forEach(function(c){_ufTentados[c]=1;});
-  var achou=0;
-  try{
-    // estado pela consulta pública de CNPJ (fica guardado só neste navegador)
-    var resto=falta.filter(function(c){return !window.UF_CLIENTE[c];});
-    for(var i=0;i<resto.length&&i<40;i++){
-      try{var r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+resto[i]);if(r.ok){var j=await r.json();if(j&&j.uf){window.UF_CLIENTE[resto[i]]=String(j.uf).toUpperCase();achou++;}}}catch(e){}
-    }
-    try{localStorage.setItem('ff_uf_cliente',JSON.stringify(window.UF_CLIENTE));}catch(e){}
-  }finally{_ufBuscando=false;}
-  var sem=falta.filter(function(c){return !window.UF_CLIENTE[c];}).length;
-  if(achou){
-    // refaz a conferência de estoque com a F&F certa de cada cliente
-    var tinhaEstoque=EXCLUSOES.some(function(e){return /^Sem estoque F&F/.test(e.motivo||'');});
-    if(tinhaEstoque){for(var k=EXCLUSOES.length-1;k>=0;k--)if(/^Sem estoque F&F/.test(EXCLUSOES[k].motivo||''))EXCLUSOES.splice(k,1);if(typeof renderExclTags==='function')renderExclTags();}
+// ===== F&F do pedido (escolhida no início, na seção Pedido) =====
+var FF_NOMES={SP:'F&F Taboão (SP)',BA:'F&F Bahia',SE:'F&F Sergipe'};
+function ffPedidoUF(){return ufDaFF(cnpjFFConfig());}
+// Troca a F&F do pedido: CNPJ, preço, desconto e estoque passam a ser os dessa F&F
+function setFFPedido(uf,silencioso){
+  if(!FF_POR_UF[uf])uf='SP';
+  var cnpj=FF_POR_UF[uf], antes=ffPedidoUF();
+  CONFIG.cnpjDist=cnpj;
+  var cd=document.getElementById('cfg-cnpj-dist'); if(cd)cd.value=cnpj;
+  try{localStorage.setItem('ff_pedido_uf',uf);}catch(e){}
+  var sel=document.getElementById('ff-pedido-uf'); if(sel)sel.value=uf;
+  var info=document.getElementById('ff-pedido-cnpj'); if(info)info.textContent='CNPJ '+cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+  try{var sc=JSON.parse(localStorage.getItem('genom_config_v1')||'{}');sc.cnpjDist=cnpj;localStorage.setItem('genom_config_v1',JSON.stringify(sc));}catch(e){}
+  if(window.ffSetUF)window.ffSetUF(uf);
+  if(window.ffAuthUI)window.ffAuthUI();
+  try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');}catch(e){}
+  if(antes!==uf&&ROWS.length){
+    // a conferência de estoque da F&F anterior não vale mais
+    var tinha=EXCLUSOES.some(function(e){return /^Sem estoque F&F/.test(e.motivo||'');});
+    for(var k=EXCLUSOES.length-1;k>=0;k--)if(/^Sem estoque F&F/.test(EXCLUSOES[k].motivo||''))EXCLUSOES.splice(k,1);
+    if(typeof renderExclTags==='function')renderExclTags();
     resolveRows();
-    if(tinhaEstoque&&typeof verificarEstoqueFF==='function')verificarEstoqueFF(true);
+    if(tinha&&typeof verificarEstoqueFF==='function')verificarEstoqueFF(true);
   }
-  if(sem)showToast(sem+' cliente(s) sem estado identificado: ficaram na F&F da Config','warning');
+  if(!silencioso)showToast('F&F do pedido: '+FF_NOMES[uf],'success');
+}
+function initFFPedido(){
+  var uf=null;try{uf=localStorage.getItem('ff_pedido_uf');}catch(e){}
+  var atual=String(cnpjFFConfig()||'').replace(/\D/g,'');
+  if(!FF_POR_UF[uf]&&/^\d{14}$/.test(atual)&&!FF_UF[atual])return;   // distribuidor que não é F&F: não mexe
+  if(!FF_POR_UF[uf])uf=ufDaFF(atual);
+  if(uf==='SP'&&window.FF_REGIAO&&window.FF_REGIAO.indexOf('SP')<0)uf=window.FF_REGIAO[0];
+  setFFPedido(uf,true);
+}
+// ===== Desconto de BA/SE: onde SP tem 8%, lá começa com 9% (uma vez; depois cada um ajusta) =====
+function descPadraoGeral(){return (window.FF_REGIAO||['SP']).indexOf('SP')<0?9:8;}
+function aplicarDesc9Regiao(){
+  if((window.FF_REGIAO||['SP']).indexOf('SP')>=0)return;
+  try{if(localStorage.getItem('genom_desc9_ok'))return;}catch(e){}
+  var n=0;tabelaState8.forEach(function(r){if((r.CONDICAO||'GERAL')==='GERAL'&&Number(r.DESC)===8){r.DESC=9;n++;}});
+  try{localStorage.setItem('genom_desc9_ok','1');}catch(e){}
+  if(n){rebuildTabelaMap();salvarTabelaLocal();try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');}catch(e){}if(ROWS.length)resolveRows();showToast(n+' produto(s) da tabela passaram de 8% para 9% (padrão de BA/SE)','success');}
 }
 function pfFF(ean,pfSP,cnpjDist){var u=ufDaFF(cnpjDist||cnpjFFConfig());var p=window.PF_FF[ean];if(u!=='SP'&&p&&p[u])return +p[u];return parseFloat(pfSP)||0;}
 function salvarSetorLS(val){
@@ -3547,12 +3629,11 @@ function resolveRows(){
   REPORT.notFound=[];
   ROWS.forEach(r=>{
     const exc=getExcecao(r.cnpj);const tb=tabelaMap[r.ean];
-    r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):(ffDoCliente(r.cnpj)||CONFIG.cnpjDist);
+    r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):CONFIG.cnpjDist;
     if(tb){r._produto=tb.PRODUTO;r._desconto=tb.DESC;r._condicao=tb.CONDICAO;r._idCondicao=getIdCondicao(tb.CONDICAO,exc);r._pf18=pfFF(r.ean,tb.PF18,r._cnpjDist);r._flag=false;}
     else{var _d=(r.desc||'').trim().replace(/\s{2,}.*/,'').replace(/\s+\d{13}.*/,'').trim();r._produto=_d||r.ean;r._desconto=0;r._condicao='GERAL';r._idCondicao=getIdCondicao('GERAL',exc);r._pf18=0;r._flag=true;if(!REPORT.notFound.some(function(x){return x.ean===r.ean;}))REPORT.notFound.push({ean:r.ean,produto:r._produto});}
   });
   renderReport();renderReview();renderExport();
-  descobrirUFs();
 }
 
 function precoItem(r){return r._pf18*(1-(r._desconto/100));}
@@ -4167,17 +4248,20 @@ async function lerPDFs(files){
   if(!files||!files.length)return;
   const arr=Array.from(files);
   setPdfStatus('loading',`⏳ Lendo ${arr.length} PDF(s)...`);
-  const allItems=[];
+  const allItems=[];const falhos=[];
   let anySemCnpj=false;
   try{
     for(let fi=0;fi<arr.length;fi++){
       const file=arr[fi];
       setPdfStatus('loading',`⏳ Lendo PDF ${fi+1} de ${arr.length}: ${file.name}`);
-      const result=await lerUmPDF(file);
-      const items=result.items||[];
+      let result;
+      try{ result=await lerUmPDF(file); }catch(e){ console.error(e); falhos.push(file); continue; }
+      const items=(result&&result.items)||[];
+      if(!items.length){ falhos.push(file); continue; }
       if(result.semCnpj) anySemCnpj=true;
       allItems.push(...items);
     }
+    if(falhos.length) setTimeout(function(){ oferecerEnvioArquivos(falhos,'PDF não lido'); }, 400);
     if(!allItems.length){setPdfStatus('error','⚠ Nenhum item encontrado. O formato do PDF não foi reconhecido.');return;}
     document.getElementById('p-cnpjs').value=allItems.map(r=>r.cnpj).join('\n');
     document.getElementById('p-eans').value=allItems.map(r=>r.ean).join('\n');
@@ -4191,7 +4275,7 @@ async function lerPDFs(files){
       setPdfStatus('success',`✓ ${arr.length} PDF(s) lido(s) — ${allItems.length} itens em ${pu} pedido(s)`,{itens:allItems.length,pedidos:pu});
     }
     showToast(`${allItems.length} itens carregados de ${arr.length} PDF(s)`);
-  }catch(err){console.error(err);setPdfStatus('error','✕ Erro ao ler PDF.');}
+  }catch(err){console.error(err);setPdfStatus('error','✕ Erro ao ler PDF.');oferecerEnvioArquivos(arr,'Erro ao ler PDF');}
 }
 
 function mostrarWidgetCnpj(totalItens){
@@ -5196,6 +5280,37 @@ function setPdfStatus(type,msg,resumo){
 }
 
 
+// ===== Arquivo que o HTML não conseguiu ler: oferece enviar para ajuste da leitura =====
+var _arqParaEnviar=[], _arqMotivo='';
+function oferecerEnvioArquivos(files,motivo){
+  files=Array.from(files||[]).filter(function(f){return f&&/\.(pdf|xlsx|xls|csv)$/i.test(f.name);});
+  if(!files.length)return;
+  _arqParaEnviar=files; _arqMotivo=motivo||'';
+  var m=document.getElementById('arq-modal'); if(!m)return;
+  document.getElementById('arq-lista').innerHTML=files.map(function(f){return '<li>'+f.name.replace(/[<>&]/g,'')+'</li>';}).join('');
+  document.getElementById('arq-titulo').textContent=motivo==='Lido com erro'?'Enviar arquivo para ajuste':'Não consegui ler este arquivo';
+  document.getElementById('arq-msg').hidden=false; document.getElementById('arq-status').textContent='';
+  document.getElementById('arq-enviar').disabled=false;
+  m.hidden=false;
+}
+function fecharEnvioArquivos(){ var m=document.getElementById('arq-modal'); if(m)m.hidden=true; _arqParaEnviar=[]; }
+async function enviarArquivosNaoLidos(){
+  var st=document.getElementById('arq-status'), bt=document.getElementById('arq-enviar');
+  bt.disabled=true; st.textContent='Enviando…';
+  var url=ESTOQUE_FF_URL.split('/rest/')[0]+'/functions/v1/enviar-arquivo';
+  var tk=ESTOQUE_FF_KEY; try{ if(window.ffBearer) tk=await window.ffBearer(); }catch(e){}
+  var ok=0, falhou=[];
+  for(var i=0;i<_arqParaEnviar.length;i++){
+    var f=_arqParaEnviar[i], fd=new FormData();
+    fd.append('arquivo',f,f.name); fd.append('erro',_arqMotivo); fd.append('ff',ffPedidoUF());
+    fd.append('setor',(document.getElementById('cfg-setor')||{}).value||'');
+    try{ var r=await fetch(url,{method:'POST',headers:{apikey:ESTOQUE_FF_KEY,Authorization:'Bearer '+tk},body:fd}); var j=await r.json().catch(function(){return{};}); if(r.ok&&j.ok)ok++; else falhou.push(f.name+(j.erro?' ('+j.erro+')':'')); }
+    catch(e){ falhou.push(f.name); }
+  }
+  if(!falhou.length){ fecharEnvioArquivos(); showToast(ok+' arquivo(s) enviado(s). A leitura será ajustada e liberada depois de revisada.','success'); }
+  else { st.textContent='Não foi possível enviar: '+falhou.join(', ')+'. Verifique a internet e tente de novo.'; bt.disabled=false; }
+}
+
 // XLSX READER
 function handleXlsxDrop(e){const files=e.dataTransfer.files;if(files&&files.length)lerXLSXMultiplos(files);else showToast('Selecione uma planilha','error');}
 
@@ -5207,7 +5322,7 @@ var _cnpjModalItems=[];var _cnpjModalErros=[];
 async function lerXLSXMultiplos(files){
   if(!files||!files.length)return;
   setPdfStatus('loading',`⏳ Lendo ${files.length} planilha(s)...`);
-  const allItems=[];const erros=[];
+  const allItems=[];const erros=[];const falhos=[];
   for(let i=0;i<files.length;i++){
     const file=files[i];
     try{
@@ -5215,12 +5330,13 @@ async function lerXLSXMultiplos(files){
       const wb=XLSX.read(ab,{type:'array',raw:false});
       const ws=wb.Sheets[wb.SheetNames[0]];
       const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
-      if(!rows.length){erros.push(file.name+': vazia');continue;}
+      if(!rows.length){erros.push(file.name+': vazia');falhos.push(file);continue;}
       const result=detectarFormatoPlanilha(rows);
-      if(!result||!result.items.length){erros.push(file.name+': formato não reconhecido');continue;}
+      if(!result||!result.items.length){erros.push(file.name+': formato não reconhecido');falhos.push(file);continue;}
       allItems.push(...result.items);
-    }catch(err){erros.push(file.name+': '+err.message);}
+    }catch(err){erros.push(file.name+': '+err.message);falhos.push(file);}
   }
+  if(falhos.length) setTimeout(function(){ oferecerEnvioArquivos(falhos,'Planilha não lida'); }, 400);
   if(!allItems.length){
     setPdfStatus('error','⚠ Nenhum item encontrado.'+(erros.length?' Erros: '+erros.join('; '):''));
     document.getElementById('xlsx-input').value='';return;
@@ -7078,6 +7194,7 @@ try{ rebuildTabelaMap(); }catch(e){ console.warn('rebuildTabelaMap:', e); }
 if(typeof ESTOQUE_FF_MAP==='undefined') window.ESTOQUE_FF_MAP={};
 try{ renderTabela(); }catch(e){ console.warn('renderTabela:', e); }
 try{ renderActionBar(); }catch(e){ console.warn('renderActionBar:', e); }
+try{ initFFPedido(); aplicarDesc9Regiao(); }catch(e){ console.warn('initFFPedido:', e); }
 try{ renderHistorico(); }catch(e){ console.warn('renderHistorico:', e); }
 try{ atualizarProgressoAbas(); }catch(e){ console.warn('atualizarProgressoAbas:', e); }
 // Sincronizar botões de tabela com CONFIG inicial
@@ -7136,7 +7253,7 @@ async function verificarEstoqueFF(auto){
   }
   var multi=ufsPed.length>1||ufsPed[0]!=='SP';
   var pos=lista.length?(lista[0].posicao||(lista[0].lido_em?'leitura '+new Date(lista[0].lido_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')):'';
-  var _atraso=window.ffEstoqueAtrasado?window.ffEstoqueAtrasado():false;
+  var _atraso=false; // aviso de atraso removido a pedido
   var eans={};ROWS.forEach(function(row){if(!isExcluded(row)){var uf=ufDaFF(row._cnpjDist),k=uf+'|'+row.ean;eans[k]=eans[k]||{ean:row.ean,uf:uf,qtd:0,produto:row._produto||row.desc||row.ean};eans[k].qtd+=row.qtd;}});
   var zerados=[],parciais=[];
   Object.keys(eans).forEach(function(k){
@@ -7185,7 +7302,9 @@ function atualizarPmc(ean,valor,el){
 // Trocou o CNPJ F&F na Config: recalcula os preços com o PF daquela F&F
 document.addEventListener('input',function(e){
   if(!e.target||e.target.id!=='cfg-cnpj-dist')return;
-  if(!/^\d{14}$/.test(String(e.target.value).replace(/\D/g,'')))return;
+  var v=String(e.target.value).replace(/\D/g,'');
+  if(!/^\d{14}$/.test(v))return;
+  if(FF_UF[v]){setFFPedido(FF_UF[v],true);return;}
   try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');if(ROWS.length)resolveRows();}catch(x){}
 });
 // ===== Catálogo sincronizado com o Sales Farma (via app Estoque FFSP) =====
@@ -7202,7 +7321,7 @@ async function sincronizarCatalogoFF(){
       var pfv=p.pf!=null?parseFloat(p.pf):null;
       var row=tabelaState8.find(function(x){return x.EAN===p.ean;});
       if(row){ if(pfv&&Math.abs((parseFloat(row.PF18)||0)-pfv)>0.009){row.PF18=pfv;precos++;} }
-      else if(pfv){ inserirProdutoOrdenado(tabelaState8,{EAN:p.ean,PRODUTO:p.nome,PF18:pfv,DESC:8,CONDICAO:'GERAL',PMC:'LIBERADO'}); novos++; }
+      else if(pfv){ inserirProdutoOrdenado(tabelaState8,{EAN:p.ean,PRODUTO:p.nome,PF18:pfv,DESC:descPadraoGeral(),CONDICAO:'GERAL',PMC:'LIBERADO'}); novos++; }
     });
     // PF da F&F Bahia e Sergipe
     try{
@@ -7848,6 +7967,8 @@ document.addEventListener('keydown', function(e){
 
   /* ---------- pré-pedidos (login do app) ---------- */
   // Token do login do app: setores prioritários veem o estoque na hora; sem login, o estoque tem 1 hora de atraso
+  // A aba Estoque acompanha a F&F do pedido quando ela é da região do setor
+  window.ffSetUF = function(uf){ if ((window.FF_REGIAO || ['SP']).indexOf(uf) < 0 || FF.uf === uf) return; FF.uf = uf; FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
   // Troca de F&F na aba Estoque (setores com BA e SE)
   function ffUfUI(){
     var sel = $('ff-uf'); if (!sel) return;
@@ -7871,35 +7992,46 @@ document.addEventListener('keydown', function(e){
     return FF.sb;
   }
   async function abrirPedidos(){
-    if (FF.rep) { $('ff-login').hidden = true; $('ff-ped-area').hidden = false; return; }
-    try { await cliente(); } catch(e) { $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Não foi possível conectar. Verifique a internet.'; return; }
+    if (FF.rep) { $('ff-ped-hint').hidden = true; $('ff-ped-area').hidden = false; return; }
+    try { await cliente(); } catch(e) { $('ff-ped-hint').hidden = false; return; ffAbrirLogin(); $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Não foi possível conectar. Verifique a internet.'; return; }
     var s = (await FF.sb.auth.getSession()).data.session;
-    if (s) await entrou(s.user); else { $('ff-login').hidden = false; $('ff-ped-area').hidden = true; }
+    if (s) await entrou(s.user); else { $('ff-ped-hint').hidden = false; $('ff-ped-area').hidden = true; }
   }
+  window.ffAbrirLogin = function(){ var m = $('ff-login-modal'); if (!m) return; m.hidden = false; $('ff-l-err').hidden = true; setTimeout(function(){ var f = $('ff-l-setor'); if (f) f.focus(); }, 50); };
+  window.ffFecharLogin = function(){ var m = $('ff-login-modal'); if (m) m.hidden = true; };
   function ffAuthUI(){
-    var b = $('ff-auth'); if (!b) return;
-    if (!FF.rep) { b.textContent = '🔒 Estoque com 1h de atraso · Entrar'; b.style.background = '#ffd666'; b.style.color = '#3a2a00'; b.title = 'Entrar com o login do app Estoque FFSP'; }
-    else if (FF.rep.prioritario) { b.textContent = '✓ Setor ' + FF.rep.setor + ' · estoque na hora'; b.style.background = 'rgba(255,255,255,.15)'; b.style.color = '#fff'; b.title = 'Logado. Para sair, abra Pré-pedidos.'; }
-    else { b.textContent = 'Setor ' + FF.rep.setor + ' · estoque com 1h de atraso'; b.style.background = 'rgba(255,255,255,.15)'; b.style.color = '#fff'; b.title = 'Este setor não é prioritário: o estoque chega com 1 hora de atraso.'; }
+    var btn = $('sb-login-btn'), info = $('sb-login-info');
+    if (btn && info) {
+      btn.hidden = !!FF.rep; info.hidden = !FF.rep;
+      if (FF.rep) {
+        var ufs = FF.rep.ufs && FF.rep.ufs.length ? FF.rep.ufs : ['SP'];
+        $('sb-login-setor').textContent = 'Setor ' + FF.rep.setor + (FF.rep.nome ? ' · ' + FF.rep.nome : '');
+        $('sb-login-ff').textContent = ufs.map(function(u){ return { SP: 'F&F Taboão', BA: 'F&F Bahia', SE: 'F&F Sergipe' }[u] || u; }).join(' e ');
+      }
+    }
+  }
+  window.ffAuthUI = ffAuthUI;
+  function ffAuthUIAntigo(){
+    var b = null; if (!b) return;
+    if (!FF.rep) { b.textContent = ''; }
+    else if (FF.rep.prioritario) { b.textContent = ''; b.style.background = 'rgba(255,255,255,.15)'; b.style.color = '#fff'; b.title = 'Logado. Para sair, abra Pré-pedidos.'; }
+    else { b.textContent = ''; }
   }
   window.ffEstoqueAtrasado = function(){ return !(FF.rep && FF.rep.prioritario); };
   async function entrou(user){
     var r = await FF.sb.from('reps').select('*').eq('user_id', user.id).maybeSingle();
-    if (!r.data) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Este setor não está cadastrado no app.'; return; }
-    if (r.data.trocar_senha) { await FF.sb.auth.signOut(); $('ff-login').hidden = false; $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Primeiro acesso: crie sua senha no app Estoque FFSP (estoque-ffsp.github.io) e depois entre aqui.'; return; }
+    if (!r.data) { await FF.sb.auth.signOut(); ffAbrirLogin(); $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Este setor não está cadastrado no app.'; return; }
+    if (r.data.trocar_senha) { await FF.sb.auth.signOut(); ffAbrirLogin(); $('ff-l-err').hidden = false; $('ff-l-err').textContent = 'Primeiro acesso: crie sua senha no app Estoque FFSP (estoque-ffsp.github.io) e depois entre aqui.'; return; }
     FF.user = user; FF.rep = r.data; ffAuthUI();
     // Região do setor: BA/SE abrem com a F&F de lá e cada cliente vai para a F&F do seu estado
     var ufs = r.data.ufs && r.data.ufs.length ? r.data.ufs : ['SP'];
     var mudouRegiao = JSON.stringify(ufs) !== JSON.stringify(window.FF_REGIAO);
     window.FF_REGIAO = ufs; try { localStorage.setItem('ff_regiao', JSON.stringify(ufs)); } catch(e) {}
-    if (ufs.indexOf('SP') < 0) {
-      var cd = document.getElementById('cfg-cnpj-dist');
-      if (cd && (!cd.value || cd.value.replace(/\D/g,'') === FF_POR_UF.SP)) { cd.value = FF_POR_UF[ufs[0]]; CONFIG.cnpjDist = cd.value; cd.dispatchEvent(new Event('input', { bubbles: true })); }
-    }
+    if (ufs.indexOf(ffPedidoUF()) < 0) setFFPedido(ufs[0], true);   // ex.: setor de SE abre o pedido na F&F Sergipe
+    aplicarDesc9Regiao();
     if (ufs.indexOf(FF.uf) < 0) { FF.uf = ufs[0]; FF_estoqueAnterior = {}; }
     ffUfUI();
-    if (mudouRegiao && ROWS.length) resolveRows();
-    $('ff-login').hidden = true; $('ff-ped-area').hidden = false;
+    ffFecharLogin(); $('ff-ped-hint').hidden = true; $('ff-ped-area').hidden = false;
     $('ff-quem').textContent = 'Setor ' + FF.rep.setor;
     var p = await FF.sb.rpc('produtos_app', { p_uf: (FF.rep.ufs && FF.rep.ufs[0]) || 'SP' });
     (p.data || []).forEach(function(x){ if (FF.pm[x.ean]) FF.pm[x.ean].desc_max = x.desc_max; });
@@ -8011,7 +8143,7 @@ document.addEventListener('keydown', function(e){
       if (r.error) { er.hidden = false; er.textContent = 'Setor ou senha incorretos.'; return; }
       $('ff-l-senha').value = ''; await entrou(r.data.user);
     };
-    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); window.FF_REGIAO = ['SP']; try { localStorage.removeItem('ff_regiao'); } catch(e) {} FF.uf = 'SP'; FF_estoqueAnterior = {}; ffUfUI(); if (ROWS.length) resolveRows(); FF_forcarRecarga = true; carregarEstoque(); FF.rep = null; FF.peds = []; $('ff-ped-area').hidden = true; $('ff-login').hidden = false; $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
+    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); window.FF_REGIAO = ['SP']; try { localStorage.removeItem('ff_regiao'); } catch(e) {} FF.rep = null; FF.uf = 'SP'; FF_estoqueAnterior = {}; ffUfUI(); ffAuthUI(); $('ff-ped-area').hidden = true; $('ff-ped-hint').hidden = false; FF_forcarRecarga = true; carregarEstoque(); FF.peds = []; $('ff-ped-area').hidden = true; ffAbrirLogin(); $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
     $('ff-novo').onclick = function(){ abrirForm(null); };
     $('ff-f-cancelar').onclick = function(){ $('ff-form').hidden = true; };
     $('ff-levar').onclick = levar;
@@ -8029,7 +8161,6 @@ document.addEventListener('keydown', function(e){
     };
     mostrar('estoque');
     ffPedirPermissaoNotif();
-    $('ff-auth').onclick = function(){ mostrar('pedidos'); var f = $('ff-l-setor'); if (f && !$('ff-login').hidden) f.focus(); $('panel5').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     ffAuthUI();
     ffUfUI();
     $('ff-uf').onchange = function(){ FF.uf = this.value; FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
