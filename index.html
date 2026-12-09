@@ -1442,6 +1442,9 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 .arq-card ul{margin:8px 0 10px 18px;padding:0;font-family:var(--mono);font-size:12px;}
 .arq-card .arq-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
 .arq-setor{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text2);margin-top:4px;}
+.arq-campos{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;}
+.arq-cli{flex:1;min-width:220px;}
+.arq-cli input{flex:1;width:auto!important;}
 .arq-setor input{width:110px;font:inherit;font-family:var(--mono);padding:5px 8px;border:1px solid var(--border);border-radius:6px;}
 .arq-link{display:inline-block;margin-top:8px;font-size:11px;color:var(--text3);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-family:inherit;}
 </style>
@@ -1549,7 +1552,10 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
       <h3 id="arq-titulo">Não foi possível ler o arquivo</h3>
       <ul id="arq-lista"></ul>
       <p id="arq-msg">O formato deste arquivo ainda não é reconhecido pelo sistema. Deseja enviá-lo ao administrador para que a leitura seja incluída? Assim que o ajuste estiver disponível, você receberá um aviso para fazer o upload novamente.</p>
-      <label class="arq-setor">Seu setor <input id="arq-setor" inputmode="numeric" maxlength="6" placeholder="Ex.: 612010"></label>
+      <div class="arq-campos">
+        <label class="arq-setor">Seu setor <input id="arq-setor" inputmode="numeric" maxlength="6" placeholder="Ex.: 612010"></label>
+        <label class="arq-setor arq-cli">Cliente <input id="arq-cliente" maxlength="120" placeholder="Nome do cliente do pedido"></label>
+      </div>
       <div id="arq-status" style="font-size:12px;color:var(--danger);"></div>
       <div class="arq-acoes">
         <button type="button" class="btn btn-ghost btn-sm" onclick="fecharEnvioArquivos()">Agora não</button>
@@ -5307,6 +5313,7 @@ function oferecerEnvioArquivos(files,motivo){
     :'O formato deste arquivo ainda não é reconhecido pelo sistema. Deseja enviá-lo ao administrador para que a leitura seja incluída? Assim que o ajuste estiver disponível, você receberá um aviso para fazer o upload novamente.';
   var st=document.getElementById('arq-setor'), lg=window.ffSetorLogado&&window.ffSetorLogado();
   st.value=lg||st.value||(document.getElementById('cfg-setor')||{}).value||''; st.disabled=!!lg;
+  var cl=document.getElementById('arq-cliente'); cl.value=(document.getElementById('cfg-cliente')||{}).value||'';
   document.getElementById('arq-msg').hidden=false; document.getElementById('arq-status').textContent='';
   document.getElementById('arq-enviar').disabled=false;
   m.hidden=false;
@@ -5316,6 +5323,8 @@ async function enviarArquivosNaoLidos(){
   var st=document.getElementById('arq-status'), bt=document.getElementById('arq-enviar');
   var setor=String((document.getElementById('arq-setor')||{}).value||'').replace(/\D/g,'');
   if(setor.length!==6){st.textContent='Informe o número do seu setor para receber o aviso quando o ajuste estiver pronto.';return;}
+  var cliente=String((document.getElementById('arq-cliente')||{}).value||'').trim();
+  if(cliente.length<2){st.textContent='Informe o nome do cliente, para identificar o pedido quando o ajuste estiver pronto.';document.getElementById('arq-cliente').focus();return;}
   bt.disabled=true; st.textContent='Enviando…';
   var url=ESTOQUE_FF_URL.split('/rest/')[0]+'/functions/v1/enviar-arquivo';
   var tk=ESTOQUE_FF_KEY; try{ if(window.ffBearer) tk=await window.ffBearer(); }catch(e){}
@@ -5323,7 +5332,7 @@ async function enviarArquivosNaoLidos(){
   for(var i=0;i<_arqParaEnviar.length;i++){
     var f=_arqParaEnviar[i], fd=new FormData();
     fd.append('arquivo',f,f.name); fd.append('erro',_arqMotivo); fd.append('ff',ffPedidoUF());
-    fd.append('setor',(document.getElementById('arq-setor')||{}).value||'');
+    fd.append('setor',setor); fd.append('cliente',cliente);
     try{ var r=await fetch(url,{method:'POST',headers:{apikey:ESTOQUE_FF_KEY,Authorization:'Bearer '+tk},body:fd}); var j=await r.json().catch(function(){return{};}); if(r.ok&&j.ok)ok++; else falhou.push(f.name+(j.erro?' ('+j.erro+')':'')); }
     catch(e){ falhou.push(f.name); }
   }
@@ -8036,7 +8045,7 @@ document.addEventListener('keydown', function(e){
     try {
       var r = await FF.sb.rpc('meus_arquivos_ajustados');
       (r.data || []).forEach(function(a){
-        var msg = 'A leitura do arquivo ' + a.nome + ' foi ajustada. Atualize a página (Ctrl+F5) e faça o upload novamente.';
+        var msg = 'O pedido' + (a.cliente ? ' do cliente ' + a.cliente : '') + ' (arquivo ' + a.nome + ') já pode ser lido. Atualize a página (Ctrl+F5) e faça o upload novamente.';
         ffAdicionarNotif('✅', 'Leitura de arquivo ajustada', msg);
         toast(msg, 'success');
       });
