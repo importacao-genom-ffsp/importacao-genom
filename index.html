@@ -1417,13 +1417,15 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 /* F&F do pedido */
 .ffp-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm,8px);background:rgba(74,111,165,.06);}
 .ffp-bar label{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text2);}
+.ffp-bar select:disabled{opacity:1;cursor:default;background:#f4f6fa;appearance:none;-webkit-appearance:none;}
 .ffp-bar select{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;}
 .ffp-cnpj{font-family:var(--mono);font-size:11px;color:var(--text3);}
 .ffp-dica{font-size:11px;color:var(--text3);margin-left:auto;}
 /* Login no menu lateral */
 .sb-login{margin:10px 10px 4px;}
-.sb-login-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#ffd666;color:#3a2a00;border:0;border-radius:8px;padding:10px 12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);}
-.sb-login-btn:hover{filter:brightness(1.05);}
+.sb-login-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#2f4f80;border:0;border-radius:8px;padding:10px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.sb-login-btn:hover{background:#eef3fb;}
+.sb-login-btn[hidden],.sb-login-info[hidden]{display:none;}
 .sb-login-info{background:rgba(255,255,255,.1);border-radius:8px;padding:9px 10px;color:#fff;}
 .sb-login-setor{font-size:12px;font-weight:800;}
 .sb-login-ff{font-size:11px;opacity:.75;margin-top:2px;}
@@ -1439,6 +1441,8 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 .arq-card h3{margin:0 0 8px;font-size:16px;}
 .arq-card ul{margin:8px 0 10px 18px;padding:0;font-family:var(--mono);font-size:12px;}
 .arq-card .arq-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
+.arq-setor{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text2);margin-top:4px;}
+.arq-setor input{width:110px;font:inherit;font-family:var(--mono);padding:5px 8px;border:1px solid var(--border);border-radius:6px;}
 .arq-link{display:inline-block;margin-top:8px;font-size:11px;color:var(--text3);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-family:inherit;}
 </style>
 </head>
@@ -1542,9 +1546,10 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
   <!-- ARQUIVO NÃO LIDO -->
   <div id="arq-modal" class="arq-overlay" hidden onclick="if(event.target===this)fecharEnvioArquivos()">
     <div class="arq-card">
-      <h3 id="arq-titulo">Não consegui ler este arquivo</h3>
+      <h3 id="arq-titulo">Não foi possível ler o arquivo</h3>
       <ul id="arq-lista"></ul>
-      <p id="arq-msg">Quer enviar o arquivo para o Gabriel? A leitura desse formato será ajustada e, depois de revisada, passa a funcionar no HTML para todos. O arquivo vai para uma pasta privada e é apagado em 30 dias.</p>
+      <p id="arq-msg">O formato deste arquivo ainda não é reconhecido pelo sistema. Deseja enviá-lo ao administrador para que a leitura seja incluída? Assim que o ajuste estiver disponível, você receberá um aviso para fazer o upload novamente.</p>
+      <label class="arq-setor">Seu setor <input id="arq-setor" inputmode="numeric" maxlength="6" placeholder="Ex.: 612010"></label>
       <div id="arq-status" style="font-size:12px;color:var(--danger);"></div>
       <div class="arq-acoes">
         <button type="button" class="btn btn-ghost btn-sm" onclick="fecharEnvioArquivos()">Agora não</button>
@@ -1749,8 +1754,6 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
       <label for="ff-pedido-uf">F&amp;F deste pedido</label>
       <select id="ff-pedido-uf" onchange="setFFPedido(this.value)">
         <option value="SP">F&amp;F Taboão (SP)</option>
-        <option value="BA">F&amp;F Bahia</option>
-        <option value="SE">F&amp;F Sergipe</option>
       </select>
       <span id="ff-pedido-cnpj" class="ffp-cnpj"></span>
       <span class="ffp-dica">Preço, desconto e estoque seguem a F&amp;F escolhida.</span>
@@ -2437,6 +2440,15 @@ function setFFPedido(uf,silencioso){
   }
   if(!silencioso)showToast('F&F do pedido: '+FF_NOMES[uf],'success');
 }
+// Só aparecem as F&F da região do login: SP vê Taboão; BA/SE veem Bahia e Sergipe
+function atualizarOpcoesFFPedido(){
+  var ufs=(window.FF_REGIAO&&window.FF_REGIAO.length)?window.FF_REGIAO:['SP'];
+  var sel=document.getElementById('ff-pedido-uf'); if(!sel)return;
+  sel.innerHTML=ufs.map(function(u){return '<option value="'+u+'">'+FF_NOMES[u].replace('&','&amp;')+'</option>';}).join('');
+  sel.disabled=ufs.length<2;
+  var atual=ffPedidoUF();
+  if(ufs.indexOf(atual)<0)setFFPedido(ufs[0],true); else sel.value=atual;
+}
 function initFFPedido(){
   var uf=null;try{uf=localStorage.getItem('ff_pedido_uf');}catch(e){}
   var atual=String(cnpjFFConfig()||'').replace(/\D/g,'');
@@ -2444,6 +2456,7 @@ function initFFPedido(){
   if(!FF_POR_UF[uf])uf=ufDaFF(atual);
   if(uf==='SP'&&window.FF_REGIAO&&window.FF_REGIAO.indexOf('SP')<0)uf=window.FF_REGIAO[0];
   setFFPedido(uf,true);
+  atualizarOpcoesFFPedido();
 }
 // ===== Desconto de BA/SE: onde SP tem 8%, lá começa com 9% (uma vez; depois cada um ajusta) =====
 function descPadraoGeral(){return (window.FF_REGIAO||['SP']).indexOf('SP')<0?9:8;}
@@ -5288,7 +5301,12 @@ function oferecerEnvioArquivos(files,motivo){
   _arqParaEnviar=files; _arqMotivo=motivo||'';
   var m=document.getElementById('arq-modal'); if(!m)return;
   document.getElementById('arq-lista').innerHTML=files.map(function(f){return '<li>'+f.name.replace(/[<>&]/g,'')+'</li>';}).join('');
-  document.getElementById('arq-titulo').textContent=motivo==='Lido com erro'?'Enviar arquivo para ajuste':'Não consegui ler este arquivo';
+  document.getElementById('arq-titulo').textContent=motivo==='Lido com erro'?'Enviar arquivo para ajuste':'Não foi possível ler o arquivo';
+  document.getElementById('arq-msg').textContent=motivo==='Lido com erro'
+    ?'O arquivo será enviado ao administrador para revisão da leitura. Assim que o ajuste estiver disponível, você receberá um aviso para fazer o upload novamente.'
+    :'O formato deste arquivo ainda não é reconhecido pelo sistema. Deseja enviá-lo ao administrador para que a leitura seja incluída? Assim que o ajuste estiver disponível, você receberá um aviso para fazer o upload novamente.';
+  var st=document.getElementById('arq-setor'), lg=window.ffSetorLogado&&window.ffSetorLogado();
+  st.value=lg||st.value||(document.getElementById('cfg-setor')||{}).value||''; st.disabled=!!lg;
   document.getElementById('arq-msg').hidden=false; document.getElementById('arq-status').textContent='';
   document.getElementById('arq-enviar').disabled=false;
   m.hidden=false;
@@ -5296,6 +5314,8 @@ function oferecerEnvioArquivos(files,motivo){
 function fecharEnvioArquivos(){ var m=document.getElementById('arq-modal'); if(m)m.hidden=true; _arqParaEnviar=[]; }
 async function enviarArquivosNaoLidos(){
   var st=document.getElementById('arq-status'), bt=document.getElementById('arq-enviar');
+  var setor=String((document.getElementById('arq-setor')||{}).value||'').replace(/\D/g,'');
+  if(setor.length!==6){st.textContent='Informe o número do seu setor para receber o aviso quando o ajuste estiver pronto.';return;}
   bt.disabled=true; st.textContent='Enviando…';
   var url=ESTOQUE_FF_URL.split('/rest/')[0]+'/functions/v1/enviar-arquivo';
   var tk=ESTOQUE_FF_KEY; try{ if(window.ffBearer) tk=await window.ffBearer(); }catch(e){}
@@ -5303,11 +5323,11 @@ async function enviarArquivosNaoLidos(){
   for(var i=0;i<_arqParaEnviar.length;i++){
     var f=_arqParaEnviar[i], fd=new FormData();
     fd.append('arquivo',f,f.name); fd.append('erro',_arqMotivo); fd.append('ff',ffPedidoUF());
-    fd.append('setor',(document.getElementById('cfg-setor')||{}).value||'');
+    fd.append('setor',(document.getElementById('arq-setor')||{}).value||'');
     try{ var r=await fetch(url,{method:'POST',headers:{apikey:ESTOQUE_FF_KEY,Authorization:'Bearer '+tk},body:fd}); var j=await r.json().catch(function(){return{};}); if(r.ok&&j.ok)ok++; else falhou.push(f.name+(j.erro?' ('+j.erro+')':'')); }
     catch(e){ falhou.push(f.name); }
   }
-  if(!falhou.length){ fecharEnvioArquivos(); showToast(ok+' arquivo(s) enviado(s). A leitura será ajustada e liberada depois de revisada.','success'); }
+  if(!falhou.length){ fecharEnvioArquivos(); showToast('Arquivo enviado ao administrador. Você será avisado quando o ajuste estiver disponível.','success'); }
   else { st.textContent='Não foi possível enviar: '+falhou.join(', ')+'. Verifique a internet e tente de novo.'; bt.disabled=false; }
 }
 
@@ -8011,6 +8031,17 @@ document.addEventListener('keydown', function(e){
     }
   }
   window.ffAuthUI = ffAuthUI;
+  window.ffSetorLogado = function(){ return FF.rep ? FF.rep.setor : ''; };
+  async function avisarArquivosAjustados(){
+    try {
+      var r = await FF.sb.rpc('meus_arquivos_ajustados');
+      (r.data || []).forEach(function(a){
+        var msg = 'A leitura do arquivo ' + a.nome + ' foi ajustada. Atualize a página (Ctrl+F5) e faça o upload novamente.';
+        ffAdicionarNotif('✅', 'Leitura de arquivo ajustada', msg);
+        toast(msg, 'success');
+      });
+    } catch(e) {}
+  }
   function ffAuthUIAntigo(){
     var b = null; if (!b) return;
     if (!FF.rep) { b.textContent = ''; }
@@ -8027,7 +8058,7 @@ document.addEventListener('keydown', function(e){
     var ufs = r.data.ufs && r.data.ufs.length ? r.data.ufs : ['SP'];
     var mudouRegiao = JSON.stringify(ufs) !== JSON.stringify(window.FF_REGIAO);
     window.FF_REGIAO = ufs; try { localStorage.setItem('ff_regiao', JSON.stringify(ufs)); } catch(e) {}
-    if (ufs.indexOf(ffPedidoUF()) < 0) setFFPedido(ufs[0], true);   // ex.: setor de SE abre o pedido na F&F Sergipe
+    atualizarOpcoesFFPedido();   // SP: só Taboão; BA/SE: Bahia e Sergipe
     aplicarDesc9Regiao();
     if (ufs.indexOf(FF.uf) < 0) { FF.uf = ufs[0]; FF_estoqueAnterior = {}; }
     ffUfUI();
@@ -8036,6 +8067,7 @@ document.addEventListener('keydown', function(e){
     var p = await FF.sb.rpc('produtos_app', { p_uf: (FF.rep.ufs && FF.rep.ufs[0]) || 'SP' });
     (p.data || []).forEach(function(x){ if (FF.pm[x.ean]) FF.pm[x.ean].desc_max = x.desc_max; });
     await carregarPeds();
+    avisarArquivosAjustados();
     FF_forcarRecarga = true; carregarEstoque(); // recarrega com a regra do setor que entrou
   }
   async function carregarPeds(){
@@ -8143,7 +8175,7 @@ document.addEventListener('keydown', function(e){
       if (r.error) { er.hidden = false; er.textContent = 'Setor ou senha incorretos.'; return; }
       $('ff-l-senha').value = ''; await entrou(r.data.user);
     };
-    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); window.FF_REGIAO = ['SP']; try { localStorage.removeItem('ff_regiao'); } catch(e) {} FF.rep = null; FF.uf = 'SP'; FF_estoqueAnterior = {}; ffUfUI(); ffAuthUI(); $('ff-ped-area').hidden = true; $('ff-ped-hint').hidden = false; FF_forcarRecarga = true; carregarEstoque(); FF.peds = []; $('ff-ped-area').hidden = true; ffAbrirLogin(); $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
+    $('ff-sair').onclick = async function(){ await FF.sb.auth.signOut(); window.FF_REGIAO = ['SP']; try { localStorage.removeItem('ff_regiao'); } catch(e) {} FF.rep = null; FF.uf = 'SP'; FF_estoqueAnterior = {}; ffUfUI(); ffAuthUI(); atualizarOpcoesFFPedido(); $('ff-ped-area').hidden = true; $('ff-ped-hint').hidden = false; FF_forcarRecarga = true; carregarEstoque(); FF.peds = []; $('ff-ped-area').hidden = true; ffAbrirLogin(); $('ff-n-ped').textContent = '⊗'; ffAuthUI(); FF_forcarRecarga = true; carregarEstoque(); };
     $('ff-novo').onclick = function(){ abrirForm(null); };
     $('ff-f-cancelar').onclick = function(){ $('ff-form').hidden = true; };
     $('ff-levar').onclick = levar;
