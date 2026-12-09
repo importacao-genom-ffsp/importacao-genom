@@ -1779,6 +1779,7 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
       </div>
     </div>
     <button type="button" class="arq-link" onclick="document.getElementById('arq-manual-input').click()">Algum pedido foi lido errado? Enviar o arquivo para ajuste</button>
+    <div id="pdf-status"></div>
     <div id="pedido-resumo" style="display:none;align-items:center;gap:10px;margin-bottom:10px;padding:8px 14px;background:var(--surface2,#f4f6fb);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;"></div>
     <div style="text-align:center;color:var(--text3);font-size:11px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
       <div style="flex:1;height:1px;background:var(--border);"></div><span>ou preencha manualmente</span><div style="flex:1;height:1px;background:var(--border);"></div>
@@ -4821,7 +4822,7 @@ function parseRelatorioPedido(lines){
   // Só aceita CNPJ no formato pontuado XX.XXX.XXX/XXXX-XX para evitar falsos positivos
   var reCnpjFormatado=/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/;
   var reNumeroPedido=/Número do Pedido[^']*'(\d+)'/i;
-  var reEan=/\b(\d{13})\b/;
+  var reEan=/\b0?(\d{13})\b/; // aceita EAN impresso com 14 dígitos (zero à esquerda)
   var reQtd=/\b(\d{1,5}),000\b/;
 
   for(var i=0;i<lines.length;i++){
