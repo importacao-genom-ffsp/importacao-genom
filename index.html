@@ -4690,6 +4690,9 @@ async function lerUmPDF(file){
     if(!result.items||!result.items.length){
       result=parsearPedidoA7(fullTextGeneric);
     }
+    if(!result.items||!result.items.length){
+      result=parseSolicitacaoCompra(fullTextGeneric);
+    }
     return result;
   }catch(err){console.error(err);return{items:[],semCnpj:false};}
 }
@@ -5117,6 +5120,31 @@ function parseRelPedSuprim(lines){
   }
   var semCnpj=!items.length||items.some(function(r){return r.cnpj==='00000000000000';});
   return{items:items, semCnpj:semCnpj};
+}
+
+// Formato "Solicitação de compra nº N" — colunas: Qtd | Cód. Barras | Descrição | Unid.
+// A quantidade vem antes do código ("10 CX") e o código de barras sai com espaço no meio
+// ("7896006 218654"). Só é usado quando nenhum outro leitor encontrou itens.
+function parseSolicitacaoCompra(text){
+  var lines=text.split('\n').map(function(l){return l.replace(/\s+/g,' ').trim();}).filter(Boolean);
+  var reTitulo=/Solicita[çc][ãa]o de compra\s*(?:n[º°o.]*\s*)?(\d+)?/i;
+  if(!lines.some(function(l){return reTitulo.test(l);})) return{items:[],semCnpj:false};
+  var items=[],cnpj='',os='';
+  var reProd=/^(\d{1,5}) ([A-Za-z]{1,4}) (0?(?:\d ?){12}\d) (\S.*)$/;
+  lines.forEach(function(l){
+    var t=l.match(reTitulo); if(t&&t[1]) os=t[1];
+    var c=l.match(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/);
+    if(c){ var n=c[0].replace(/\D/g,''); if(!FF_UF[n]) cnpj=n; }
+    var m=l.match(reProd); if(!m) return;
+    var ean=m[3].replace(/\D/g,'');
+    if(ean.length===14&&ean[0]==='0') ean=ean.slice(1);
+    var qtd=parseInt(m[1],10);
+    if(ean.length!==13||qtd<1) return;
+    var desc=m[4].trim(), un=' '+m[2].toUpperCase();
+    if(desc.toUpperCase().endsWith(un)) desc=desc.slice(0,-un.length).trim();
+    items.push({cnpj:cnpj||'00000000000000',ean:ean,desc:desc,qtd:String(qtd),os:os});
+  });
+  return{items:items,semCnpj:items.some(function(r){return r.cnpj==='00000000000000';})};
 }
 
 function parseA7(lines){
