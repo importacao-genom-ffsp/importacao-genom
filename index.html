@@ -7730,8 +7730,8 @@ document.addEventListener('keydown', function(e){
     var seg = agora.getSeconds();
     var ms  = agora.getMilliseconds();
     var segPassados = min * 60 + seg + ms / 1000;
-    // alvos: :07 = 420s e :37 = 2220s dentro da hora
-    var alvos = [7 * 60, 37 * 60];
+    // alvos: 1 minuto depois de cada varredura (:06, :26 e :46) → :07, :27 e :47
+    var alvos = [7 * 60, 27 * 60, 47 * 60];
     var diffs = alvos.map(function(a){ var d = a - segPassados; return d > 0 ? d : d + 3600; });
     var proximoSeg = Math.min.apply(null, diffs);
     return Math.round(proximoSeg * 1000);
@@ -8077,7 +8077,7 @@ document.addEventListener('keydown', function(e){
       var r = await FF.sb.rpc('meus_arquivos_ajustados');
       (r.data || []).forEach(function(a){
         var msg = 'O pedido' + (a.cliente ? ' do cliente ' + a.cliente : '') + ' (arquivo ' + a.nome + ') já pode ser lido. Atualize a página (Ctrl+F5) e faça o upload novamente.';
-        ffAdicionarNotif('✅', 'Leitura de arquivo ajustada', msg);
+        ffNotificar('✅ Leitura de arquivo ajustada', msg, false);
         toast(msg, 'success');
       });
     } catch(e) {}
@@ -8247,12 +8247,15 @@ document.addEventListener('keydown', function(e){
       if (document.visibilityState === 'visible') {
         var ausente = Date.now() - FF_ultimaChecagem;
         if (ausente > 10 * 60 * 1000) carregarEstoque();
+        if (ausente > 60 * 1000 && FF.rep) avisarArquivosAjustados();
         FF_ultimaChecagem = Date.now();
       } else {
         FF_ultimaChecagem = Date.now();
       }
     });
   }
+  // Aviso de leitura ajustada: confere a cada 2 minutos enquanto o HTML estiver aberto com login
+  setInterval(function(){ if (FF.rep) avisarArquivosAjustados(); }, 2 * 60 * 1000);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
 
