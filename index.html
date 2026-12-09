@@ -3558,6 +3558,7 @@ function limparTudo(){
 function _limparTudoExec(){
   ['p-cnpjs','p-eans','p-descs','p-qtds','p-os'].forEach(id=>document.getElementById(id).value='');
   var pr=document.getElementById('pedido-resumo');if(pr)pr.style.display='none';
+  var ps=document.getElementById('pdf-status');if(ps){ps.style.cssText='';ps.innerHTML='';}
   ROWS=[];REPORT={notFound:[]};EXCLUSOES=[];SUBSTITUICOES=[];exclSelected={};
   // Limpar regionais cadastrados
   EXCECOES=[];
@@ -4267,6 +4268,7 @@ function handlePdfDrop(e){
 async function lerPDFs(files){
   if(!files||!files.length)return;
   const arr=Array.from(files);
+  var ps0=document.getElementById('pdf-status');if(ps0){ps0.style.cssText='';ps0.innerHTML='';}
   setPdfStatus('loading',`⏳ Lendo ${arr.length} PDF(s)...`);
   const allItems=[];const falhos=[];
   let anySemCnpj=false;
