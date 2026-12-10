@@ -1600,6 +1600,11 @@ td.ean-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; colo
 <div class="panel active" id="panel0">
   <div class="sec-head" ondblclick="ativarAdmin()" style="cursor:default;" title=""><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx=".5"/><rect x="9" y="1" width="6" height="6" rx=".5"/><rect x="1" y="9" width="6" height="6" rx=".5"/><rect x="9" y="9" width="6" height="6" rx=".5"/></svg></span>Tabela</div>
   <div class="sec-body">
+    <div class="ffp-bar" id="tabela-ff-bar" style="display:none;">
+      <label for="tabela-ff-uf">Tabela da F&amp;F</label>
+      <select id="tabela-ff-uf" onchange="setFFPedido(this.value)"></select>
+      <span class="ffp-dica">Cada F&amp;F tem sua própria tabela. O que você mudar aqui não altera a outra.</span>
+    </div>
     <!-- Abas GERAL / Oferta / Oferta 2 / Proposta -->
     <div class="aba-tab-row">
       <button id="aba-btn-geral" onclick="trocarAbaTabela('geral')" class="aba-btn aba-btn-active"><span class="sec-head-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx=".5"/><rect x="9" y="1" width="6" height="6" rx=".5"/><rect x="1" y="9" width="6" height="6" rx=".5"/><rect x="9" y="9" width="6" height="6" rx=".5"/></svg></span>GERAL</button>
@@ -2424,6 +2429,58 @@ window.FF_REGIAO=(function(){try{var v=JSON.parse(localStorage.getItem('ff_regia
 // ===== F&F do pedido (escolhida no início, na seção Pedido) =====
 var FF_NOMES={SP:'F&F Taboão (SP)',BA:'F&F Bahia',SE:'F&F Sergipe'};
 function ffPedidoUF(){return ufDaFF(cnpjFFConfig());}
+// ===== Uma tabela por F&F: BA e SE guardam descontos, condições e ofertas separados =====
+// SP continua nas chaves antigas. Setor de SP usa sempre a tabela de SP.
+var TABELA_CHAVES=['genom_tabela8_v2','genom_oferta_v1','genom_oferta2_v1','genom_proposta_v1'];
+var _tabelaUF='SP';
+function ufTabela(uf){return (uf==='BA'||uf==='SE')&&(window.FF_REGIAO||[]).indexOf(uf)>=0?uf:'SP';}
+function chaveTabela(k,uf){return uf==='SP'?k:k+'_'+uf;}
+function ufsComTabela(){return (window.FF_REGIAO||['SP']).map(ufTabela).filter(function(u,i,l){return l.indexOf(u)===i;});}
+function carregarTabelaUF(uf){
+  _tabelaUF=uf;
+  tabelaState8=TABELA_BASE_8.map(function(r){return Object.assign({},r);});
+  ofertaState=[];oferta2State=[];propostaState=[];
+  carregarTabelaLocal();
+  aplicarNovosProdutosNasTabelas();
+  removerProdutosForaDoPortfolio();
+  aplicarCatalogoFF();
+  rebuildTabelaMap();
+}
+// Primeira vez: BA e SE começam com uma cópia da tabela única que existia antes
+function prepararTabelasUF(){
+  var n=0;
+  ufsComTabela().forEach(function(uf){
+    if(uf==='SP')return;
+    try{
+      if(localStorage.getItem(chaveTabela(TABELA_CHAVES[0],uf)))return;
+      TABELA_CHAVES.concat('genom_desc9_ok').forEach(function(k){var v=localStorage.getItem(k);if(v!=null)localStorage.setItem(chaveTabela(k,uf),v);});
+    }catch(e){return;}
+    carregarTabelaUF(uf);
+    n=Math.max(n,descInicial9());
+    salvarTabelaLocal();
+  });
+  if(n)showToast(n+' produto(s) da tabela passaram de 8% para 9% (padrão de BA/SE)','success');
+}
+function trocarTabelaUF(uf){
+  var antes=_tabelaUF;
+  uf=ufTabela(uf);
+  prepararTabelasUF();
+  if(_tabelaUF!==uf)carregarTabelaUF(uf);
+  if(antes!==uf&&currentTab!=='geral')trocarAbaTabela(currentTab);
+}
+// Muda a lista de produtos (não os descontos) nas tabelas das outras F&F do setor
+function nasOutrasTabelas(fn){
+  ufsComTabela().forEach(function(uf){
+    if(uf===_tabelaUF)return;
+    try{var k=chaveTabela(TABELA_CHAVES[0],uf),l=JSON.parse(localStorage.getItem(k)||'null');if(!l)return;fn(l);localStorage.setItem(k,JSON.stringify(l));}catch(e){}
+  });
+}
+function incluirNasOutrasTabelas(p){nasOutrasTabelas(function(l){if(!l.some(function(r){return r.EAN===p.EAN;}))inserirProdutoOrdenado(l,Object.assign({},p));});}
+// Desconto e condição de um item que vai por outra F&F do setor (regional diferente no mesmo pedido)
+function mapaTabelaUF(uf){
+  var m={};try{JSON.parse(localStorage.getItem(chaveTabela(TABELA_CHAVES[0],uf))||'[]').forEach(function(r){m[r.EAN]=r;});}catch(e){}
+  return m;
+}
 // Troca a F&F do pedido: CNPJ, preço, desconto e estoque passam a ser os dessa F&F
 function setFFPedido(uf,silencioso){
   if(!FF_POR_UF[uf])uf='SP';
@@ -2434,6 +2491,8 @@ function setFFPedido(uf,silencioso){
   var sel=document.getElementById('ff-pedido-uf'); if(sel)sel.value=uf;
   var info=document.getElementById('ff-pedido-cnpj'); if(info)info.textContent='CNPJ '+cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
   try{var sc=JSON.parse(localStorage.getItem('genom_config_v1')||'{}');sc.cnpjDist=cnpj;localStorage.setItem('genom_config_v1',JSON.stringify(sc));}catch(e){}
+  var selT=document.getElementById('tabela-ff-uf'); if(selT)selT.value=uf;
+  trocarTabelaUF(uf);
   if(window.ffSetUF)window.ffSetUF(uf);
   if(window.ffAuthUI)window.ffAuthUI();
   try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');}catch(e){}
@@ -2453,6 +2512,9 @@ function atualizarOpcoesFFPedido(){
   var sel=document.getElementById('ff-pedido-uf'); if(!sel)return;
   sel.innerHTML=ufs.map(function(u){return '<option value="'+u+'">'+FF_NOMES[u].replace('&','&amp;')+'</option>';}).join('');
   sel.disabled=ufs.length<2;
+  var selT=document.getElementById('tabela-ff-uf'), barT=document.getElementById('tabela-ff-bar');
+  if(selT){selT.innerHTML=sel.innerHTML;selT.value=ffPedidoUF();}
+  if(barT)barT.style.display=ufs.length<2?'none':'';
   var atual=ffPedidoUF();
   if(ufs.indexOf(atual)<0)setFFPedido(ufs[0],true); else sel.value=atual;
 }
@@ -2467,12 +2529,20 @@ function initFFPedido(){
 }
 // ===== Desconto de BA/SE: onde SP tem 8%, lá começa com 9% (uma vez; depois cada um ajusta) =====
 function descPadraoGeral(){return (window.FF_REGIAO||['SP']).indexOf('SP')<0?9:8;}
+function descInicial9(){
+  if(_tabelaUF==='SP')return 0;
+  var k=chaveTabela('genom_desc9_ok',_tabelaUF);
+  try{if(localStorage.getItem(k))return 0;}catch(e){}
+  var n=0;tabelaState8.forEach(function(r){if((r.CONDICAO||'GERAL')==='GERAL'&&Number(r.DESC)===8){r.DESC=9;n++;}});
+  try{localStorage.setItem(k,'1');}catch(e){}
+  return n;
+}
+// Ao entrar com o login de BA/SE: garante a tabela de cada F&F e mostra a da F&F escolhida
 function aplicarDesc9Regiao(){
   if((window.FF_REGIAO||['SP']).indexOf('SP')>=0)return;
-  try{if(localStorage.getItem('genom_desc9_ok'))return;}catch(e){}
-  var n=0;tabelaState8.forEach(function(r){if((r.CONDICAO||'GERAL')==='GERAL'&&Number(r.DESC)===8){r.DESC=9;n++;}});
-  try{localStorage.setItem('genom_desc9_ok','1');}catch(e){}
-  if(n){rebuildTabelaMap();salvarTabelaLocal();try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');}catch(e){}if(ROWS.length)resolveRows();showToast(n+' produto(s) da tabela passaram de 8% para 9% (padrão de BA/SE)','success');}
+  trocarTabelaUF(ffPedidoUF());
+  try{var f=document.getElementById('tabela-search-input');renderTabela(f?f.value:'');}catch(e){}
+  if(ROWS.length)resolveRows();
 }
 function pfFF(ean,pfSP,cnpjDist){var u=ufDaFF(cnpjDist||cnpjFFConfig());var p=window.PF_FF[ean];if(u!=='SP'&&p&&p[u])return +p[u];return parseFloat(pfSP)||0;}
 function salvarSetorLS(val){
@@ -3648,9 +3718,15 @@ function dedupRows(){
 function resolveRows(){
   dedupRows();
   REPORT.notFound=[];
+  const mapas={};
   ROWS.forEach(r=>{
-    const exc=getExcecao(r.cnpj);const tb=tabelaMap[r.ean];
+    const exc=getExcecao(r.cnpj);let tb=tabelaMap[r.ean];
     r._excecao=!!exc;r._cnpjDist=exc?(exc.cnpjDist||CONFIG.cnpjDist):CONFIG.cnpjDist;
+    const ufItem=FF_UF[String(r._cnpjDist||'').replace(/\D/g,'')];
+    if(tb&&ufItem&&ufItem!==_tabelaUF&&ufsComTabela().indexOf(ufItem)>=0){
+      const o=(mapas[ufItem]=mapas[ufItem]||mapaTabelaUF(ufItem))[r.ean];
+      if(o)tb=Object.assign({},tb,{DESC:o.DESC,CONDICAO:o.CONDICAO});
+    }
     if(tb){r._produto=tb.PRODUTO;r._desconto=tb.DESC;r._condicao=tb.CONDICAO;r._idCondicao=getIdCondicao(tb.CONDICAO,exc);r._pf18=pfFF(r.ean,tb.PF18,r._cnpjDist);r._flag=false;}
     else{var _d=(r.desc||'').trim().replace(/\s{2,}.*/,'').replace(/\s+\d{13}.*/,'').trim();r._produto=_d||r.ean;r._desconto=0;r._condicao='GERAL';r._idCondicao=getIdCondicao('GERAL',exc);r._pf18=0;r._flag=true;if(!REPORT.notFound.some(function(x){return x.ean===r.ean;}))REPORT.notFound.push({ean:r.ean,produto:r._produto});}
   });
@@ -5993,19 +6069,19 @@ function salvarTabelaLocal(){
   try{
     var full = function(r){ return {EAN:r.EAN,PRODUTO:r.PRODUTO,PF18:r.PF18,PMC:r.PMC,DESC:r.DESC,CONDICAO:r.CONDICAO}; };
     var d8=tabelaState8.map(full);
-    localStorage.setItem('genom_tabela8_v2',JSON.stringify(d8));
-    localStorage.setItem('genom_oferta_v1',JSON.stringify(ofertaState));
-    localStorage.setItem('genom_oferta2_v1',JSON.stringify(oferta2State));
-    localStorage.setItem('genom_proposta_v1',JSON.stringify(propostaState));
+    localStorage.setItem(chaveTabela('genom_tabela8_v2',_tabelaUF),JSON.stringify(d8));
+    localStorage.setItem(chaveTabela('genom_oferta_v1',_tabelaUF),JSON.stringify(ofertaState));
+    localStorage.setItem(chaveTabela('genom_oferta2_v1',_tabelaUF),JSON.stringify(oferta2State));
+    localStorage.setItem(chaveTabela('genom_proposta_v1',_tabelaUF),JSON.stringify(propostaState));
   }catch(e){}
 }
 
 function carregarTabelaLocal(){
   try{
-    var s8=localStorage.getItem('genom_tabela8_v2');
-    var so=localStorage.getItem('genom_oferta_v1');
-    var so2=localStorage.getItem('genom_oferta2_v1');
-    var spr=localStorage.getItem('genom_proposta_v1');
+    var s8=localStorage.getItem(chaveTabela('genom_tabela8_v2',_tabelaUF));
+    var so=localStorage.getItem(chaveTabela('genom_oferta_v1',_tabelaUF));
+    var so2=localStorage.getItem(chaveTabela('genom_oferta2_v1',_tabelaUF));
+    var spr=localStorage.getItem(chaveTabela('genom_proposta_v1',_tabelaUF));
     function restaurar(state, saved){
       if(!saved) return;
       JSON.parse(saved).forEach(function(s){
@@ -6838,6 +6914,9 @@ function confirmarIncluirNaTabela(){
   var idx = tabelaState8.findIndex(function(r){ return r.EAN === ean; });
   if(idx >= 0) tabelaState8[idx] = Object.assign({}, entry);
   else tabelaState8.push(Object.assign({}, entry));
+  rebuildTabelaMap();
+  salvarTabelaLocal();
+  incluirNasOutrasTabelas(entry);
 
   fecharIncluirNaTabela();
   resolveRows();
@@ -7189,6 +7268,7 @@ function confirmarAdminExcluir(){
     if(!ok)return;
     var idx8=tabelaState8.findIndex(function(r){return r.EAN===ean;});
     if(idx8>=0) tabelaState8.splice(idx8,1);
+    nasOutrasTabelas(function(l){var i=l.findIndex(function(r){return r.EAN===ean;});if(i>=0)l.splice(i,1);});
     rebuildTabelaMap();
     renderTabela('');
     salvarTabelaLocal();
@@ -7244,6 +7324,7 @@ function confirmarAdminProd(){
     existe8.PRODUTO=nome; existe8.PF18=pf; existe8.DESC=desc8; existe8.PMC=pmc;
   } else {
     inserirProdutoOrdenado(tabelaState8, {EAN:ean,PRODUTO:nome,PF18:pf,PMC:pmc,DESC:desc8,CONDICAO:'GERAL'});
+    incluirNasOutrasTabelas({EAN:ean,PRODUTO:nome,PF18:pf,PMC:pmc,DESC:desc8,CONDICAO:'GERAL'});
   }
 
   rebuildTabelaMap();
@@ -7265,7 +7346,11 @@ try{ localStorage.removeItem('genom_tabelaEC_v1'); localStorage.removeItem('geno
 try{ carregarTabelaLocal(); }catch(e){ console.warn('carregarTabelaLocal:', e); }
 try{ aplicarNovosProdutosNasTabelas(); }catch(e){ console.warn('aplicarNovosProdutosNasTabelas:', e); }
 // Produtos que saíram do portfólio do Sales Farma: removidos também de tabelas salvas no navegador
-try{ var PRODUTOS_REMOVIDOS=["7896006297895", "7896006298823", "7896006298830", "7896006212683"]; for(var i=tabelaState8.length-1;i>=0;i--){ if(PRODUTOS_REMOVIDOS.indexOf(tabelaState8[i].EAN)>=0) tabelaState8.splice(i,1); } }catch(e){ console.warn('removidos:', e); }
+function removerProdutosForaDoPortfolio(){
+  var fora=["7896006297895", "7896006298823", "7896006298830", "7896006212683"];
+  for(var i=tabelaState8.length-1;i>=0;i--){ if(fora.indexOf(tabelaState8[i].EAN)>=0) tabelaState8.splice(i,1); }
+}
+try{ removerProdutosForaDoPortfolio(); }catch(e){ console.warn('removidos:', e); }
 
 try{ rebuildTabelaMap(); }catch(e){ console.warn('rebuildTabelaMap:', e); }
 if(typeof ESTOQUE_FF_MAP==='undefined') window.ESTOQUE_FF_MAP={};
@@ -7386,6 +7471,16 @@ document.addEventListener('input',function(e){
 });
 // ===== Catálogo sincronizado com o Sales Farma (via app Estoque FFSP) =====
 // Ao abrir, atualiza o preço fábrica dos produtos e inclui os que estão no Sales e ainda não estão na tabela.
+function aplicarCatalogoFF(){
+  var novos=0,precos=0;
+  (window.CATALOGO_FF||[]).forEach(function(p){
+    var pfv=p.pf!=null?parseFloat(p.pf):null;
+    var row=tabelaState8.find(function(x){return x.EAN===p.ean;});
+    if(row){ if(pfv&&Math.abs((parseFloat(row.PF18)||0)-pfv)>0.009){row.PF18=pfv;precos++;} }
+    else if(pfv){ inserirProdutoOrdenado(tabelaState8,{EAN:p.ean,PRODUTO:p.nome,PF18:pfv,DESC:descPadraoGeral(),CONDICAO:'GERAL',PMC:'LIBERADO'}); novos++; }
+  });
+  return {novos:novos,precos:precos};
+}
 async function sincronizarCatalogoFF(){
   try{
     var tk=window.ffBearer?await window.ffBearer():ESTOQUE_FF_KEY;
@@ -7394,12 +7489,8 @@ async function sincronizarCatalogoFF(){
     var lista=await r.json(); if(!Array.isArray(lista)||!lista.length)return;
     var novos=0,precos=0;
     lista.forEach(function(p){ ESTOQUE_FF_MAP[p.ean]=+p.estoque||0; });
-    lista.forEach(function(p){
-      var pfv=p.pf!=null?parseFloat(p.pf):null;
-      var row=tabelaState8.find(function(x){return x.EAN===p.ean;});
-      if(row){ if(pfv&&Math.abs((parseFloat(row.PF18)||0)-pfv)>0.009){row.PF18=pfv;precos++;} }
-      else if(pfv){ inserirProdutoOrdenado(tabelaState8,{EAN:p.ean,PRODUTO:p.nome,PF18:pfv,DESC:descPadraoGeral(),CONDICAO:'GERAL',PMC:'LIBERADO'}); novos++; }
-    });
+    window.CATALOGO_FF=lista;
+    var cat=aplicarCatalogoFF(); novos=cat.novos; precos=cat.precos;
     // PF da F&F Bahia e Sergipe
     try{
       var rp=await fetch(ESTOQUE_FF_URL.replace('estoque_ff','precos_ff'),{method:'POST',headers:{'apikey':ESTOQUE_FF_KEY,'Authorization':'Bearer '+ESTOQUE_FF_KEY,'Content-Type':'application/json'},body:'{}'});
