@@ -5379,6 +5379,16 @@ async function lerXLSX(file){ if(file) await lerXLSXMultiplos([file]); }
 // Variáveis para o modal de CNPJ
 var _cnpjModalItems=[];var _cnpjModalErros=[];
 
+// Troca o texto abreviado ("7.89626E+12") pelo número completo. Devolve true se trocou algum.
+function numerosPorExtenso(ws){
+  var trocou=false;
+  Object.keys(ws).forEach(function(k){
+    var c=ws[k];
+    if(k[0]!=='!'&&c&&c.t==='n'&&Number.isSafeInteger(c.v)&&/E\+/i.test(String(c.w||''))){c.w=String(c.v);trocou=true;}
+  });
+  return trocou;
+}
+
 async function lerXLSXMultiplos(files){
   if(!files||!files.length)return;
   setPdfStatus('loading',`⏳ Lendo ${files.length} planilha(s)...`);
@@ -5391,7 +5401,10 @@ async function lerXLSXMultiplos(files){
       const ws=wb.Sheets[wb.SheetNames[0]];
       const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
       if(!rows.length){erros.push(file.name+': vazia');falhos.push(file);continue;}
-      const result=detectarFormatoPlanilha(rows);
+      let result=detectarFormatoPlanilha(rows);
+      // Nada lido: código de barras em número sem formato chega como "7.89626E+12" — tenta de novo com todos os dígitos
+      if((!result||!result.items.length)&&numerosPorExtenso(ws))
+        result=detectarFormatoPlanilha(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}));
       if(!result||!result.items.length){erros.push(file.name+': formato não reconhecido');falhos.push(file);continue;}
       allItems.push(...result.items);
     }catch(err){erros.push(file.name+': '+err.message);falhos.push(file);}
@@ -5796,10 +5809,12 @@ function detectarFormatoPlanilha(rows){
     var sh=rows[si].map(function(c){ return String(c||'').toLowerCase().replace(/\s+/g,' ').trim(); });
     var sEan=sh.findIndex(function(c){ return c.indexOf('barras')>=0 || c==='ean' || c==='código ean' || c==='codigo ean'; });
     var sQtd=sh.findIndex(function(c){ return c==='pedido' || c==='qtd' || c==='qtd.' || c==='qtde' || c==='quantidade'; });
+    var sCompra=sQtd<0&&sh.indexOf('compra')>=0;
+    if(sCompra) sQtd=sh.indexOf('compra'); // "Cód. Barras 1 | Descrição | Compra"
     var sDesc=sh.findIndex(function(c){ return c==='produto' || c.indexOf('descri')>=0; });
     var sTemCnpj=sh.some(function(c){ return c.indexOf('cnpj')>=0 || c.indexOf('federal')>=0; });
     if(sEan>=0 && sQtd>=0 && sDesc>=0 && !sTemCnpj && sh.filter(Boolean).length<=6){
-      simplesHdrIdx=si; simplesCol={ean:sEan, qtd:sQtd, desc:sDesc}; break;
+      simplesHdrIdx=si; simplesCol={ean:sEan, qtd:sQtd, desc:sDesc, compra:sCompra}; break;
     }
   }
   if(simplesHdrIdx>=0){
@@ -5810,7 +5825,9 @@ function detectarFormatoPlanilha(rows){
       if(!isEan(sean)) continue;
       var sqtd=parseInt(String(srow[simplesCol.qtd]||'').replace(/\./g,''),10)||0;
       if(sqtd<=0) continue;
-      spItems.push({cnpj:'', ean:sean, desc:String(srow[simplesCol.desc]||'').trim(), qtd:String(sqtd), os:''});
+      var sdesc=String(srow[simplesCol.desc]||'').trim();
+      if(simplesCol.compra) sdesc=sdesc.replace(/\s+/g,' '); // espaço duplo no meio do nome cortaria a descrição
+      spItems.push({cnpj:'', ean:sean, desc:sdesc, qtd:String(sqtd), os:''});
     }
     if(spItems.length) return{items:spItems, formato:'Planilha simples (EAN | Produto | Pedido)'};
   }
