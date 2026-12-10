@@ -7816,7 +7816,15 @@ document.addEventListener('keydown', function(e){
 //  Consulta sem login; pré-pedidos com o login do app (setor + senha).
 // ===================================================================
 (function(){
-  var FF = { uf: (window.FF_REGIAO||['SP'])[0], produtos: [], pm: {}, pos: '', sb: null, user: null, rep: null, peds: [], sel: {}, letra: null, view: 'estoque', fItens: [], editId: null, forcar: false };
+  // Ao atualizar a página, a aba Estoque continua na F&F em que estava
+  function ufEstoqueInicial(){
+    var ufs = window.FF_REGIAO || ['SP'], u = null;
+    try { u = localStorage.getItem('ff_estoque_uf'); } catch(e) {}
+    if (ufs.indexOf(u) < 0) u = ffPedidoUF();
+    return ufs.indexOf(u) >= 0 ? u : ufs[0];
+  }
+  function guardarUfEstoque(){ try { localStorage.setItem('ff_estoque_uf', FF.uf); } catch(e) {} }
+  var FF = { uf: ufEstoqueInicial(), produtos: [], pm: {}, pos: '', sb: null, user: null, rep: null, peds: [], sel: {}, letra: null, view: 'estoque', fItens: [], editId: null, forcar: false };
   var FF_URL = 'https://hrqsohrhebynjsnmxjkb.supabase.co', FF_KEY = 'sb_publishable_e5wV4RzjmKp5la1xrc5dYw_RaEAKIG4';
   var PRAZOS = ["7 Dias","15 dias","21 Dias","28 Dias","30/60/90 Dias","35 Dias","42/56/70 Dias","45 Dias","45/60/75 Dias","56 Dias","63 Dias","ANTECIPADO","49 Dias","35/42/49/56 dias","35/42/63 Dias","42/49 Dias","28/35/42 Dias","14/21/28 dias","30/45/60/75/90 Dias"];
   var MIN = 250;
@@ -8136,7 +8144,7 @@ document.addEventListener('keydown', function(e){
   /* ---------- pré-pedidos (login do app) ---------- */
   // Token do login do app: setores prioritários veem o estoque na hora; sem login, o estoque tem 1 hora de atraso
   // A aba Estoque acompanha a F&F do pedido quando ela é da região do setor
-  window.ffSetUF = function(uf){ if ((window.FF_REGIAO || ['SP']).indexOf(uf) < 0 || FF.uf === uf) return; FF.uf = uf; FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
+  window.ffSetUF = function(uf){ if ((window.FF_REGIAO || ['SP']).indexOf(uf) < 0 || FF.uf === uf) return; FF.uf = uf; guardarUfEstoque(); FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
   // Troca de F&F na aba Estoque (setores com BA e SE)
   function ffUfUI(){
     var sel = $('ff-uf'); if (!sel) return;
@@ -8208,7 +8216,7 @@ document.addEventListener('keydown', function(e){
     window.FF_REGIAO = ufs; try { localStorage.setItem('ff_regiao', JSON.stringify(ufs)); } catch(e) {}
     atualizarOpcoesFFPedido();   // SP: só Taboão; BA/SE: Bahia e Sergipe
     aplicarDesc9Regiao();
-    if (ufs.indexOf(FF.uf) < 0) { FF.uf = ufs[0]; FF_estoqueAnterior = {}; }
+    if (ufs.indexOf(FF.uf) < 0) { FF.uf = ufEstoqueInicial(); FF_estoqueAnterior = {}; }
     ffUfUI();
     ffFecharLogin(); $('ff-ped-hint').hidden = true; $('ff-ped-area').hidden = false;
     $('ff-quem').textContent = 'Setor ' + FF.rep.setor;
@@ -8343,7 +8351,7 @@ document.addEventListener('keydown', function(e){
     ffPedirPermissaoNotif();
     ffAuthUI();
     ffUfUI();
-    $('ff-uf').onchange = function(){ FF.uf = this.value; FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
+    $('ff-uf').onchange = function(){ FF.uf = this.value; guardarUfEstoque(); FF_estoqueAnterior = {}; FF.produtos = []; FF.sel = {}; FF_forcarRecarga = true; ffUfUI(); carregarEstoque(); if (FF.rep) carregarPeds(); };
     carregarEstoque();
     // Login salvo neste computador: reconhece o setor ao abrir o HTML
     if (localStorage.getItem('ff-estoque-auth')) {
