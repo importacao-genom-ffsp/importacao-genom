@@ -5762,9 +5762,15 @@ function detectarFormatoPlanilha(rows){
   // espalhar por várias páginas (quebra de página repete o cabeçalho do
   // documento e da tabela, mas SEM repetir o bloco "Código:"), então o
   // CNPJ/Nº do pedido corrente precisam ser mantidos até o próximo "Código:".
-  var isA7PedidoCompra = rows.some(function(row){
+  // Variante (Drogamax/Drogamar): o rótulo da loja é só "Unidade:" — aceita
+  // quando "Unidade:" e "CNPJ:" estão na mesma linha e há "Código:" no arquivo.
+  var isA7PedidoCompra = (rows.some(function(row){
     return row.some(function(c){ return String(c||'').includes('Unidade de Negócio:'); });
+  }) || (rows.some(function(row){
+    return row.some(function(c){ return String(c||'').trim()==='Unidade:'; }) && row.some(function(c){ return String(c||'').trim()==='CNPJ:'; });
   }) && rows.some(function(row){
+    return row.some(function(c){ return String(c||'').trim()==='Código:'; });
+  }))) && rows.some(function(row){
     return row.some(function(c){ return String(c||'').trim()==='Cód. Barras'; }) && row.some(function(c){ return String(c||'').trim()==='Qtd.'; });
   });
   if(isA7PedidoCompra){
