@@ -6043,10 +6043,21 @@ function detectarFormatoPlanilha(rows){
   }
   // find column indexes
   const fi=(terms)=>headerRow.findIndex(c=>terms.some(t=>c.includes(t)));
-  const colEan=fi(['cód. de barras','cod. de barras','ean','barras']);
-  const colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
+  let colEan=fi(['cód. de barras','cod. de barras','ean','barras']);
+  let colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
   const colQtd=fi(['compra autorizada','qtd','quantidade','quant']);
-  const _cd1=fi(['descri','embalagem','desc.']);const colDesc=_cd1>=0?_cd1:fi(['produto']);
+  const _cd1=fi(['descri','embalagem','desc.']);let colDesc=_cd1>=0?_cd1:fi(['produto']);
+  // Planilha por filial (Filial | Nome Filial | Código Produto | Nome Produto | quantidade):
+  // o EAN vem em "Código Produto" e o CNPJ formatado vem em "Nome Filial" (um bloco por filial).
+  if(colEan<0){
+    const corpo=rows.slice(headerIdx+1);
+    const cp=fi(['código produto','codigo produto']);
+    if(cp>=0&&corpo.some(r=>isEan(r[cp]))){
+      colEan=cp;
+      const np=fi(['nome produto']);if(np>=0)colDesc=np;
+      if(colCnpj<0)colCnpj=headerRow.findIndex((c,j)=>corpo.some(r=>/^\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\s*$/.test(String(r[j]||''))));
+    }
+  }
   const colOs=fi(['n° os','nº os','num os','pedido','os','ordem']);
   const items=[];
   // Pedido Genom (Pedido Compra | Sugestão Compra | Empresa | Ins. Federal | ...):
