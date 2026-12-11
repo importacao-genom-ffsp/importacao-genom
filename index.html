@@ -4617,10 +4617,98 @@ async function extractSoftFacil(pdf){
   return{items:items,semCnpj:semCnpj};
 }
 
+// ── Leitura de PDF sem texto selecionável (OCR com Tesseract.js, carregado só quando preciso) ──
+// Usado hoje apenas para o relatório "Sugestao de Compra e Remanejamento de Estoque" (FARMAVIP);
+// outros layouts sem texto continuam caindo no fluxo "PDF não lido".
+var TESS_CDN={
+  script:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+  worker:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  core:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+  lang:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int'
+};
+var _tessCarregando=null;
+function carregarTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(_tessCarregando) return _tessCarregando;
+  _tessCarregando=new Promise(function(res,rej){
+    var s=document.createElement('script');s.src=TESS_CDN.script;
+    s.onload=function(){res(window.Tesseract);};
+    s.onerror=function(){_tessCarregando=null;rej(new Error('Não foi possível carregar o leitor de PDF sem texto'));};
+    document.head.appendChild(s);
+  });
+  return _tessCarregando;
+}
+async function textoPdfPorOCR(pdf,escala){
+  const T=await carregarTesseract();
+  const worker=await T.createWorker('por',1,{workerPath:TESS_CDN.worker,corePath:TESS_CDN.core,langPath:TESS_CDN.lang});
+  try{
+    await worker.setParameters({tessedit_pageseg_mode:'6'});
+    let txt='';
+    for(let p=1;p<=pdf.numPages;p++){
+      const page=await pdf.getPage(p);
+      const vp=page.getViewport({scale:escala||3});
+      const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+      const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+      const r=await worker.recognize(cv);
+      txt+=(r.data.text||'')+'\n';
+    }
+    return txt;
+  }finally{ try{await worker.terminate();}catch(e){} }
+}
+function eanDigitoOk(ean){
+  if(!/^\d{13}$/.test(ean))return false;
+  var s=0;for(var i=0;i<12;i++)s+=Number(ean[i])*(i%2?3:1);
+  return (10-s%10)%10===Number(ean[12]);
+}
+async function lerPdfSemTexto(pdf){
+  setPdfStatus('loading','⏳ PDF sem texto — reconhecendo o conteúdo da página (pode levar alguns segundos)...');
+  // Lê em até 3 resoluções: números soltos (ex.: quantidade "4") às vezes saem trocados numa delas.
+  // Fica a leitura com mais itens conferidos; item não conferido é completado por outra leitura do mesmo EAN.
+  const escalas=[3,4,2.5];const leituras=[];
+  const pontos=function(r){return r.items.filter(function(it){return it._conferido&&eanDigitoOk(it.ean);}).length;};
+  for(let k=0;k<escalas.length;k++){
+    const txt=await textoPdfPorOCR(pdf,escalas[k]);
+    console.log('[OCR] escala '+escalas[k]+' — texto reconhecido:\n'+txt);
+    const lines=txt.split('\n').map(function(l){return l.trim();}).filter(Boolean);
+    if(!lines.some(function(l){return /Remanejamento\s+de\s+Estoque/i.test(l);})){
+      if(k===0) return{items:[],semCnpj:false}; // não é o relatório FARMAVIP: segue como "PDF não lido"
+      continue;
+    }
+    const r=parseFarmavip(lines);leituras.push(r);
+    if(r.items.length&&pontos(r)===r.items.length) break;
+  }
+  if(!leituras.length) return{items:[],semCnpj:false};
+  leituras.sort(function(a,b){return pontos(b)-pontos(a)||b.items.length-a.items.length;});
+  const r=leituras[0];
+  r.items.forEach(function(it){
+    if(!(it._conferido&&eanDigitoOk(it.ean))){
+      for(let j=1;j<leituras.length;j++){
+        const o=leituras[j].items.find(function(x){return x._conferido&&eanDigitoOk(x.ean)&&(x.ean===it.ean||x.desc===it.desc);});
+        if(o){it.ean=o.ean;it.qtd=o.qtd;it._conferido=true;break;}
+      }
+    }
+    if(!eanDigitoOk(it.ean)) console.warn('[OCR] EAN com dígito verificador inválido:',it.ean,it.desc);
+    if(!it._conferido) console.warn('[OCR] quantidade não conferida pelo total:',it.ean,it.qtd);
+    delete it._conferido;
+  });
+  return r;
+}
+
 async function lerUmPDF(file){
   if(!file)return[];
   try{
     const ab=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+    // ── PDF sem texto (letras desenhadas, ex.: "Microsoft Print to PDF") ──
+    // Só nesse caso o conteúdo é reconhecido pela imagem da página (OCR).
+    {
+      let temTexto=false;
+      for(let p=1;p<=pdf.numPages&&!temTexto;p++){
+        const c=await (await pdf.getPage(p)).getTextContent();
+        temTexto=c.items.some(function(i){return (i.str||'').trim();});
+      }
+      if(!temTexto) return await lerPdfSemTexto(pdf);
+    }
     // ── Pré-detecção: formato Consinco tabular (RelPedSuprim) ──
     // Nesse formato cada "coluna" da tabela fica no mesmo Y do pdf.js,
     // exigindo extração columnar ao invés de line-based.
@@ -5327,7 +5415,28 @@ function parseFarmavip(lines){
         }
       }
       // Pegar desc e fabricante das linhas anteriores (já processadas no fluxo abaixo)
-      items.push({cnpj:'',ean:ean,desc:'',qtd:qtd,os:''});
+      items.push({cnpj:'00000000000000',ean:ean,desc:'',qtd:qtd,os:''});
+      i++;continue;
+    }
+    // Produto numa linha só: "DESCRICAO  FABRIC.  EAN  PedirUnid  PedirCaixas  Prc  Total"
+    // A quantidade é conferida pela conta Total ÷ Preço (as duas últimas colunas).
+    var mLinha=line.match(/^(.*?\S)\s+(0?\d{13})(?:\s+(.*))?$/);
+    if(mLinha){
+      var dsc=mLinha[1].replace(/\s+(GENOM|EMS|GERMED|LEGRAND|NOVA QUIMICA)$/i,'').trim();
+      var ean13=mLinha[2].length===14?mLinha[2].slice(1):mLinha[2];
+      var resto=(mLinha[3]||'').split(/\s+/).filter(Boolean);
+      var vals=resto.filter(function(t){return /^\d{1,3}(\.\d{3})*,\d{2}$/.test(t);}).map(function(t){return Number(t.replace(/\./g,'').replace(',','.'));});
+      var qCalc=null;
+      if(vals.length>=2){
+        var prc=vals[vals.length-2],tot=vals[vals.length-1];
+        if(prc>0&&tot>0){var xq=tot/prc;if(Math.round(xq)>0&&Math.abs(xq-Math.round(xq))<0.02)qCalc=Math.round(xq);}
+      }
+      var q1=/^\d{1,5}$/.test(resto[0]||'')?parseInt(resto[0],10):null;
+      var qtdL,okL;
+      if(q1!==null&&(qCalc===null||q1===qCalc)){qtdL=q1;okL=true;}
+      else if(qCalc!==null){qtdL=qCalc;okL=false;}
+      else{qtdL=1;okL=false;}
+      items.push({cnpj:'00000000000000',ean:ean13,desc:dsc,qtd:String(qtdL),os:'',_conferido:okL});
       i++;continue;
     }
     // Verificar se próxima linha não-skip também não é EAN → pode ser fabricante/desc
@@ -5343,7 +5452,7 @@ function parseFarmavip(lines){
         if(i+2<lines.length&&/^\d+$/.test(lines[i+2].trim())){qtd=lines[i+2].trim();i++;}
         else qtd='1';
       }
-      items.push({cnpj:'',ean:ean,desc:desc,qtd:qtd,os:''});
+      items.push({cnpj:'00000000000000',ean:ean,desc:desc,qtd:qtd,os:''});
       i+=2;continue;
     }
     if(!reSkip.test(next1)&&reEan.test(next2)){
@@ -5356,7 +5465,7 @@ function parseFarmavip(lines){
         if(i+3<lines.length&&/^\d+$/.test(lines[i+3].trim())){qtd=lines[i+3].trim();i++;}
         else qtd='1';
       }
-      items.push({cnpj:'',ean:ean,desc:desc,qtd:qtd,os:''});
+      items.push({cnpj:'00000000000000',ean:ean,desc:desc,qtd:qtd,os:''});
       i+=3;continue;
     }
     i++;

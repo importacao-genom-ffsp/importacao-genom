@@ -3,7 +3,7 @@
 
 Uso: python3 testar_leitura.py <index.html> <arquivo> <pasta_saida> [--libs <node_modules>]
   - As bibliotecas que o HTML carrega da CDN (pdf.js, xlsx-js-style, jsPDF) são servidas de node_modules.
-    Instale antes:  npm i xlsx-js-style@1.2.0 jspdf@2.5.1 pdfjs-dist@3.11.174
+    Instale antes:  npm install (nesta pasta; inclui o Tesseract.js usado em PDF sem texto)
   - O Supabase é substituído por um cliente falso (sem login, nada é gravado).
 Saída: <pasta_saida>/resultado.json (status, erros do console, colunas lidas) e html.png (print da seção Pedido).
 """
@@ -23,6 +23,12 @@ LIBS = {
     'jspdf/2.5.1/jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js',
     'pdf.js/3.11.174/pdf.min.js': 'pdfjs-dist/build/pdf.min.js',
     'pdf.js/3.11.174/pdf.worker.min.js': 'pdfjs-dist/build/pdf.worker.min.js',
+}
+# Prefixos (OCR de PDF sem texto): o resto da URL vira o caminho dentro do pacote.
+PREFIXOS = {
+    'tesseract.js@5.1.1/': 'tesseract.js/',
+    'tesseract.js-core@5.1.1/': 'tesseract.js-core/',
+    '@tesseract.js-data/por@1.0.0/': '@tesseract.js-data/por/',
 }
 FAKE_SB = """
 const q=()=>{const o={select:()=>o,eq:()=>o,neq:()=>o,in:()=>o,is:()=>o,gte:()=>o,lte:()=>o,order:()=>o,limit:()=>o,
@@ -48,12 +54,17 @@ async def main():
             for k, v in LIBS.items():
                 if k in u:
                     return await route.fulfill(path=os.path.join(libs, v), content_type='application/javascript')
+            for k, v in PREFIXOS.items():
+                if k in u:
+                    arq = os.path.join(libs, v, u.split(k, 1)[1].split('?')[0])
+                    tipo = 'application/wasm' if arq.endswith('.wasm') else ('application/gzip' if arq.endswith('.gz') else 'application/javascript')
+                    return await route.fulfill(path=arq, content_type=tipo)
             if 'supabase-js' in u:
                 return await route.fulfill(body=FAKE_SB, content_type='application/javascript')
             if u.startswith('http://127.0.0.1'):
                 return await route.continue_()
             return await route.fulfill(status=204, body='')
-        await pg.route('**/*', rota)
+        await pg.context.route('**/*', rota)
         await pg.goto(url)
         await pg.wait_for_timeout(1500)
         # vai para a seção Pedido, se houver navegação
@@ -62,6 +73,11 @@ async def main():
         alvo = '#pdf-input' if ext == '.pdf' else '#xlsx-input'
         await pg.set_input_files(alvo, arquivo)
         await pg.wait_for_timeout(4000)
+        # PDF sem texto: o OCR demora mais; espera o status sair de "Lendo/reconhecendo"
+        for _ in range(60):
+            st = await pg.evaluate("()=>((document.getElementById('pdf-status')||{}).innerText||'')")
+            if '⏳' not in st: break
+            await pg.wait_for_timeout(1000)
         r = await pg.evaluate("""()=>{const v=id=>{const e=document.getElementById(id);return e?e.value.split('\\n'):[]};
           const st=document.getElementById('pdf-status')||{};const sx=document.getElementById('xlsx-status')||{};
           return {status_pdf:(st.innerText||'').trim(),status_xlsx:(sx.innerText||'').trim(),
