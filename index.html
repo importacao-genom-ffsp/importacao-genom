@@ -6065,6 +6065,19 @@ function detectarFormatoPlanilha(rows){
     }
   }
   const colOs=fi(['n° os','nº os','num os','pedido','os','ordem']);
+  // Sem coluna de CNPJ: procura o CNPJ do arquivo numa linha "CNPJ | 44581362000199" antes dos itens
+  // (e o nº do pedido numa linha "Número Pré-pedido: | 2033"). Vale para o arquivo inteiro.
+  let cnpjArq='',osArq='';
+  if(colCnpj<0){
+    rows.forEach(r=>{
+      for(let j=0;j<r.length;j++){
+        const s=String(r[j]||'').trim();
+        const prox=()=>{for(let k=j+1;k<r.length;k++){const v=String(r[k]||'').trim();if(v)return v;}return '';};
+        if(!cnpjArq&&/^cnpj\s*:?$/i.test(s)){const d=limparCnpj(prox());if(d.length===14)cnpjArq=d;}
+        else if(!osArq&&/^n[úu]mero\s+pr[ée]-?pedido\s*:?$/i.test(s)){const d=prox().replace(/\.0$/,'').replace(/\D/g,'');if(d)osArq=d;}
+      }
+    });
+  }
   const items=[];
   // Pedido Genom (Pedido Compra | Sugestão Compra | Empresa | Ins. Federal | ...):
   // o sistema exporta a mesma linha repetida várias vezes — importa só uma vez.
@@ -6073,11 +6086,11 @@ function detectarFormatoPlanilha(rows){
   for(let i=headerIdx+1;i<rows.length;i++){
     const r=rows[i];
     const ean=limparEan(colEan>=0?r[colEan]:'');
-    const cnpj=limparCnpj(colCnpj>=0?r[colCnpj]:'');
+    const cnpj=limparCnpj(colCnpj>=0?r[colCnpj]:cnpjArq);
     if(!isEan(ean)||!isCnpj(cnpj))continue;
     const qtd=String(parseInt(colQtd>=0?r[colQtd]:1)||1);
     const desc=colDesc>=0?String(r[colDesc]||'').replace(/[\r\n]+/g,' ').trim():'';
-    const os=colOs>=0?String(r[colOs]||'').replace(/\.0$/,'').trim():'';
+    const os=colOs>=0?String(r[colOs]||'').replace(/\.0$/,'').trim():osArq;
     if(dedupGenom){const k=os+'|'+cnpj+'|'+ean;if(vistos.has(k))continue;vistos.add(k);}
     items.push({cnpj,ean,desc,qtd,os});
   }
