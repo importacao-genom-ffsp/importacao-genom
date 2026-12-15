@@ -6026,7 +6026,7 @@ function detectarFormatoPlanilha(rows){
   let headerIdx=-1;let headerRow=null;
   for(let i=0;i<Math.min(5,rows.length);i++){
     const r=rows[i].map(c=>String(c||'').toLowerCase());
-    if(r.some(c=>c.includes('cnpj'))||r.some(c=>c.includes('insc.federal')||c.includes('insc federal')||c.includes('ins. federal'))||r.some(c=>c.includes('cód. de barras')||c.includes('cod. de barras')||c.includes('ean')||c.includes('quantidade')||c.includes('compra autorizada'))){
+    if(r.some(c=>c.includes('cnpj'))||r.some(c=>c.includes('insc.federal')||c.includes('insc federal')||c.includes('ins. federal'))||r.some(c=>c.includes('cód. de barras')||c.includes('cod. de barras')||c.includes('ean')||c.includes('quantidade')||c.includes('compra autorizada')||c.includes('q. comprar'))){
       headerIdx=i;headerRow=r;break;
     }
   }
@@ -6051,7 +6051,7 @@ function detectarFormatoPlanilha(rows){
   const fi=(terms)=>headerRow.findIndex(c=>terms.some(t=>c.includes(t)));
   let colEan=fi(['cód. de barras','cod. de barras','ean','barras']);
   let colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
-  const colQtd=fi(['compra autorizada','qtd','quantidade','quant']);
+  const colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
   const _cd1=fi(['descri','embalagem','desc.']);let colDesc=_cd1>=0?_cd1:fi(['produto']);
   // Planilha por filial (Filial | Nome Filial | Código Produto | Nome Produto | quantidade):
   // o EAN vem em "Código Produto" e o CNPJ formatado vem em "Nome Filial" (um bloco por filial).
