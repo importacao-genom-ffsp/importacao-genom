@@ -5592,6 +5592,16 @@ async function lerXLSXMultiplos(files){
         result=detectarFormatoPlanilha(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}));
       if(!result||!result.items.length){erros.push(file.name+': formato não reconhecido');falhos.push(file);continue;}
       allItems.push(...result.items);
+      // Pedido de Compra (A7 Pharma) com uma aba por loja: lê também as demais abas desse formato
+      if(result.formato==='Pedido de Compra (A7 Pharma)'&&wb.SheetNames.length>1){
+        for(let si=1;si<wb.SheetNames.length;si++){
+          const wsN=wb.Sheets[wb.SheetNames[si]];
+          let rN=detectarFormatoPlanilha(XLSX.utils.sheet_to_json(wsN,{header:1,defval:'',raw:false}));
+          if((!rN||!rN.items.length)&&numerosPorExtenso(wsN))
+            rN=detectarFormatoPlanilha(XLSX.utils.sheet_to_json(wsN,{header:1,defval:'',raw:false}));
+          if(rN&&rN.formato==='Pedido de Compra (A7 Pharma)'&&rN.items.length) allItems.push(...rN.items);
+        }
+      }
     }catch(err){erros.push(file.name+': '+err.message);falhos.push(file);}
   }
   if(falhos.length) setTimeout(function(){ oferecerEnvioArquivos(falhos,'Planilha não lida'); }, 400);
@@ -5775,7 +5785,17 @@ function detectarFormatoPlanilha(rows){
   });
   if(isA7PedidoCompra){
     var a7Items=[]; var a7Cnpj=''; var a7Os='';
+    // Colunas da tabela de itens: localizadas pelo cabeçalho (a planilha pode
+    // começar na coluna A ou B). Padrão: 1 = EAN, 5 = Produto, 25 = Qtd.
+    var a7Col={ean:1, desc:5, qtd:25};
     rows.forEach(function(row){
+      var hEan=row.findIndex(function(c){return String(c||'').trim()==='Cód. Barras';});
+      var hQtd=row.findIndex(function(c){return String(c||'').trim()==='Qtd.';});
+      if(hEan>=0 && hQtd>=0){
+        var hDesc=row.findIndex(function(c){return String(c||'').trim()==='Produto';});
+        a7Col={ean:hEan, desc:(hDesc>=0?hDesc:hEan+4), qtd:hQtd};
+        return;
+      }
       // Novo pedido: linha com rótulo "Código:" — reseta o CNPJ até
       // encontrarmos o "CNPJ:" deste novo bloco (algumas linhas abaixo).
       var lbl=row.findIndex(function(c){return String(c||'').trim()==='Código:';});
@@ -5796,11 +5816,12 @@ function detectarFormatoPlanilha(rows){
       }
       // Linha de item: coluna 1 = EAN (12-14 dígitos), coluna 5 = Produto,
       // coluna 25 = Qtd. — só aceita se já temos um CNPJ de pedido corrente.
-      var ean=String(row[1]||'').replace(/\D/g,'');
+      var ean=String(row[a7Col.ean]||'').replace(/\D/g,'');
+      if(ean.length===14 && ean[0]==='0') ean=ean.slice(1);
       if(ean.length>=12 && ean.length<=14 && a7Cnpj){
-        var qtd=parseInt(row[25])||0;
+        var qtd=parseInt(row[a7Col.qtd])||0;
         if(qtd>0){
-          var desc=String(row[5]||'').trim();
+          var desc=String(row[a7Col.desc]||'').trim();
           a7Items.push({cnpj:a7Cnpj, ean:ean, desc:desc, qtd:String(qtd), os:a7Os});
         }
       }
