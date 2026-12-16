@@ -6131,6 +6131,12 @@ function detectarFormatoPlanilha(rows){
         else if(!osArq&&/^n[úu]mero\s+pr[ée]-?pedido\s*:?$/i.test(s)){const d=prox().replace(/\.0$/,'').replace(/\D/g,'');if(d)osArq=d;}
       }
     });
+    // CNPJ do cliente no lugar do título da coluna de produto ("05.612.271/0001-11 | Fabricante | Qtd. | Cód. de Barras"):
+    // vale para o arquivo inteiro e essa coluna é a descrição.
+    if(!cnpjArq){
+      const jc=rows[headerIdx].findIndex(c=>/^\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\s*$/.test(String(c||'')));
+      if(jc>=0){cnpjArq=limparCnpj(rows[headerIdx][jc]);if(colDesc<0)colDesc=jc;}
+    }
   }
   const items=[];
   // Pedido Genom (Pedido Compra | Sugestão Compra | Empresa | Ins. Federal | ...):
