@@ -6021,6 +6021,8 @@ function detectarFormatoPlanilha(rows){
         kgCol.ean=kh.findIndex(function(c){return /C[oó]d\.?\s*de\s*Barras/i.test(c)||c==='EAN';});
         kgCol.qtd=kh.findIndex(function(c){return /^Qtd\.?$/i.test(c)||/^Qtde\.?$/i.test(c)||/^Quantidade/i.test(c);});
         kgCol.desc=kh.findIndex(function(c){return /descri/i.test(c)||c==='Produto'||c==='Embalagem';});
+        // CNPJ da loja na própria planilha (coluna "CNPJ"): tem prioridade sobre o mapa fixo
+        kgCol.cnpj=kh.findIndex(function(c){return /^CNPJ/i.test(c);});
         // fallback: desc é a coluna entre ean e qtd
         if(kgCol.desc<0 && kgCol.ean>=0 && kgCol.qtd>kgCol.ean+1) kgCol.desc=kgCol.ean+1;
         break;
@@ -6036,7 +6038,8 @@ function detectarFormatoPlanilha(rows){
         if(qtd<=0) continue;
         var loja=String(row[kgCol.loja]||'').trim().replace(/^0+/,''); // "01"→"1"
         var lojaKey=loja.length===1?'0'+loja:loja; // normaliza para "01","02","03"
-        var cnpj=KOGA_LOJA_CNPJ[lojaKey]||KOGA_LOJA_CNPJ[loja]||'';
+        var kgCnpjArq=kgCol.cnpj>=0?limparCnpj(row[kgCol.cnpj]):'';
+        var cnpj=kgCnpjArq.length===14?kgCnpjArq:(KOGA_LOJA_CNPJ[lojaKey]||KOGA_LOJA_CNPJ[loja]||'');
         var desc=String(row[kgCol.desc]||'').trim();
         kgItems.push({cnpj:cnpj, ean:ean, desc:desc, qtd:String(qtd), os:''});
       }
