@@ -6080,6 +6080,8 @@ function detectarFormatoPlanilha(rows){
   let headerIdx=-1;let headerRow=null;
   for(let i=0;i<Math.min(5,rows.length);i++){
     const r=rows[i].map(c=>String(c||'').toLowerCase());
+    // Linha de título/dados do cliente numa célula só ("Cliente: ... – CNPJ 68.380.795/0002-25 – ...") não é cabeçalho
+    if(r.filter(c=>c.trim()).length<2)continue;
     if(r.some(c=>c.includes('cnpj'))||r.some(c=>c.includes('insc.federal')||c.includes('insc federal')||c.includes('ins. federal'))||r.some(c=>c.includes('cód. de barras')||c.includes('cod. de barras')||c.includes('ean')||c.includes('quantidade')||c.includes('compra autorizada')||c.includes('q. comprar'))){
       headerIdx=i;headerRow=r;break;
     }
