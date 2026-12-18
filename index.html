@@ -6109,7 +6109,9 @@ function detectarFormatoPlanilha(rows){
   // "COD BARRA" (singular, com espaço — pedido consolidado Preço Popular: COD BARRA | DESCRIÇÃO | QUANTIDADE | CNPJ)
   if(colEan<0)colEan=fi(['cod barra','cód barra','cod.barra','cód.barra']);
   let colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
-  const colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
+  let colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
+  // "Pedir (Caixas)" (sugestão de compra Rede Paim/Ultrapopular: Filial | CNPJ Filial | Barras | Descrição | Pedir (Caixas))
+  if(colQtd<0)colQtd=fi(['pedir']);
   const _cd1=fi(['descri','embalagem','desc.']);let colDesc=_cd1>=0?_cd1:fi(['produto']);
   // Planilha por filial (Filial | Nome Filial | Código Produto | Nome Produto | quantidade):
   // o EAN vem em "Código Produto" e o CNPJ formatado vem em "Nome Filial" (um bloco por filial).
