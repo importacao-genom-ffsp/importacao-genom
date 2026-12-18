@@ -6109,7 +6109,7 @@ function detectarFormatoPlanilha(rows){
   // "COD BARRA" (singular, com espaço — pedido consolidado Preço Popular: COD BARRA | DESCRIÇÃO | QUANTIDADE | CNPJ)
   if(colEan<0)colEan=fi(['cod barra','cód barra','cod.barra','cód.barra']);
   let colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
-  const colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
+  let colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
   const _cd1=fi(['descri','embalagem','desc.']);let colDesc=_cd1>=0?_cd1:fi(['produto']);
   // Planilha por filial (Filial | Nome Filial | Código Produto | Nome Produto | quantidade):
   // o EAN vem em "Código Produto" e o CNPJ formatado vem em "Nome Filial" (um bloco por filial).
@@ -6120,6 +6120,16 @@ function detectarFormatoPlanilha(rows){
       colEan=cp;
       const np=fi(['nome produto']);if(np>=0)colDesc=np;
       if(colCnpj<0)colCnpj=headerRow.findIndex((c,j)=>corpo.some(r=>/^\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\s*$/.test(String(r[j]||''))));
+    }
+  }
+  // Planilha "Código | Produto | Compra | CNPJ" (Rede Morais): o EAN vem na coluna "Código" e a
+  // quantidade na coluna "Compra". Só entra quando nenhuma coluna de EAN foi achada pelo nome.
+  if(colEan<0){
+    const corpo=rows.slice(headerIdx+1);
+    const cc=headerRow.findIndex(c=>/^c[óo]d(igo|\.)?$/.test(c.trim()));
+    if(cc>=0&&corpo.some(r=>isEan(r[cc]))){
+      colEan=cc;
+      if(colQtd<0)colQtd=headerRow.findIndex(c=>c.trim()==='compra');
     }
   }
   const colOs=fi(['n° os','nº os','num os','pedido','os','ordem']);
