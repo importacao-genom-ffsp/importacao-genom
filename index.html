@@ -6140,6 +6140,19 @@ function detectarFormatoPlanilha(rows){
       if(jc>=0){cnpjArq=limparCnpj(rows[headerIdx][jc]);if(colDesc<0)colDesc=jc;}
     }
   }
+  // Planilha em blocos por filial ("Filial: … | cnpj" → "Número Pré-pedido: | 20005624" → itens):
+  // o título "cnpj" fica na linha "Filial:" e o CNPJ de cada item vem nessa coluna; o nº do
+  // pré-pedido muda a cada bloco. Só entra quando o arquivo não tem CNPJ por outro caminho.
+  let preBlocos=false;
+  if(colCnpj<0&&!cnpjArq){
+    for(let i=headerIdx+1;i<rows.length&&colCnpj<0;i++){
+      const r=rows[i];
+      if(!/^filial\s*:?$/i.test(String(r[0]||'').trim()))continue;
+      const j=r.findIndex(c=>/^cnpj\s*:?$/i.test(String(c||'').trim()));
+      if(j>=0&&rows.slice(i+1).some(x=>isEan(colEan>=0?x[colEan]:'')&&isCnpj(x[j]))){colCnpj=j;preBlocos=true;}
+    }
+  }
+  let osBloco=osArq;
   const items=[];
   // Pedido Genom (Pedido Compra | Sugestão Compra | Empresa | Ins. Federal | ...):
   // o sistema exporta a mesma linha repetida várias vezes — importa só uma vez.
@@ -6147,12 +6160,16 @@ function detectarFormatoPlanilha(rows){
   const vistos=new Set();
   for(let i=headerIdx+1;i<rows.length;i++){
     const r=rows[i];
+    if(preBlocos&&/^n[úu]mero\s+pr[ée]-?pedido\s*:?$/i.test(String(r[0]||'').trim())){
+      const v=r.slice(1).map(c=>String(c||'').trim()).find(Boolean)||'';
+      osBloco=v.replace(/\.0$/,'').replace(/\D/g,'');continue;
+    }
     const ean=limparEan(colEan>=0?r[colEan]:'');
     const cnpj=limparCnpj(colCnpj>=0?r[colCnpj]:cnpjArq);
     if(!isEan(ean)||!isCnpj(cnpj))continue;
     const qtd=String(parseInt(colQtd>=0?r[colQtd]:1)||1);
     const desc=colDesc>=0?String(r[colDesc]||'').replace(/[\r\n]+/g,' ').trim():'';
-    const os=colOs>=0?String(r[colOs]||'').replace(/\.0$/,'').trim():osArq;
+    const os=colOs>=0?String(r[colOs]||'').replace(/\.0$/,'').trim():(preBlocos?osBloco:osArq);
     if(dedupGenom){const k=os+'|'+cnpj+'|'+ean;if(vistos.has(k))continue;vistos.add(k);}
     items.push({cnpj,ean,desc,qtd,os});
   }
