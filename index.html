@@ -6106,6 +6106,8 @@ function detectarFormatoPlanilha(rows){
   // find column indexes
   const fi=(terms)=>headerRow.findIndex(c=>terms.some(t=>c.includes(t)));
   let colEan=fi(['cód. de barras','cod. de barras','ean','barras','codbarra']); // "CodBarra" (pedido Rede Inovar: CodProduto | DescricaoProduto | CodBarra | QUANTIDADE | CNPJ)
+  // "COD BARRA" (singular, com espaço — pedido consolidado Preço Popular: COD BARRA | DESCRIÇÃO | QUANTIDADE | CNPJ)
+  if(colEan<0)colEan=fi(['cod barra','cód barra','cod.barra','cód.barra']);
   let colCnpj=fi(['cnpj','insc.federal','insc federal','ins. federal','ins federal','inscrição federal','inscricao federal']);
   const colQtd=fi(['compra autorizada','qtd','quantidade','quant','q. comprar']); // "Q. Comprar UN" (pedido Genom com CNPJ numa linha "CNPJ:" abaixo dos itens)
   const _cd1=fi(['descri','embalagem','desc.']);let colDesc=_cd1>=0?_cd1:fi(['produto']);
